@@ -3,6 +3,13 @@ import { Geist, Geist_Mono, Nunito_Sans, Noto_Sans } from "next/font/google"
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { cn } from "@/lib/utils";
+import { StoreProvider } from "@/components/store/store-context";
+
+export const metadata = {
+  title: "Jethu Fashion | Wear Your Style. Own Your Story.",
+  description: "Discover modern everyday fashion at Jethu Fashion. Thoughtful clothing and accessories for Sri Lanka.",
+  openGraph: { title: "Jethu Fashion", description: "Modern essentials. Made for your everyday.", type: "website" },
+};
 
 const notoSansHeading = Noto_Sans({subsets:['latin'],variable:'--font-heading'});
 
@@ -25,7 +32,7 @@ export default function RootLayout({
       className={cn("antialiased", fontMono.variable, "font-sans", nunitoSans.variable, notoSansHeading.variable)}
     >
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider><StoreProvider>{children}</StoreProvider></ThemeProvider>
       </body>
     </html>
   )
