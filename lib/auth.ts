@@ -1,6 +1,6 @@
 import type { Product } from "@/lib/catalog";
 
-export type AuthUser = { id: number; name: string; email: string; role: "customer" | "admin"; is_verified?: boolean; is_banned?: boolean; created_at?: string };
+export type AuthUser = { id: number; name: string; email: string; role: "customer" | "admin"; is_banned?: boolean; created_at?: string };
 const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000/api/v1").replace(/\/$/, "");
 
 function token() { return typeof window === "undefined" ? "" : localStorage.getItem("jf-access-token") || ""; }
@@ -16,10 +16,10 @@ async function request(path: string, options: RequestInit = {}) {
 
 export async function signUp(name: string, email: string, password: string) {
   const result = await request("/auth/register", { method: "POST", body: JSON.stringify({ name, email, password }) });
-  return result as { status: string; email: string; expires_in_minutes: number };
+  localStorage.setItem("jf-access-token", result.access_token);
+  window.dispatchEvent(new Event("jf-session-change"));
+  return result.user as AuthUser;
 }
-export async function verifyEmail(email: string, code: string) { const result = await request("/auth/verification/confirm", { method: "POST", body: JSON.stringify({ email, code }) }); localStorage.setItem("jf-access-token", result.access_token); window.dispatchEvent(new Event("jf-session-change")); return result.user as AuthUser; }
-export async function resendVerification(email: string) { return request("/auth/verification/resend", { method: "POST", body: JSON.stringify({ email }) }); }
 export async function requestPasswordReset(email: string) { return request("/auth/password-reset/request", { method: "POST", body: JSON.stringify({ email }) }); }
 export async function confirmPasswordReset(email: string, code: string, new_password: string) { return request("/auth/password-reset/confirm", { method: "POST", body: JSON.stringify({ email, code, new_password }) }); }
 export async function signIn(email: string, password: string) {
