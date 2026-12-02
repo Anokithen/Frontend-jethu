@@ -19,4 +19,4 @@ export const products: Product[] = [
 ];
 
 export const money = (value: number) => `Rs. ${value.toLocaleString("en-LK")}`;
-export const categories = ["Women", "Men", "New In", "Accessories", "Best Sellers", "Sale"];
+export const categories = ["Women", "Men", "Accessories", "Kids", "New In", "Best Sellers", "Sale"];
