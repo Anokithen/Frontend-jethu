@@ -89,7 +89,44 @@ export function AdminPage() {
 }
 
 export function DemoCheckout() {
-  const { cart, remove } = useStore(); const [message,setMessage]=useState("");
-  async function place() { const customer=JSON.parse(localStorage.getItem("jf-customer")||"null") as Customer|null; if(!customer){setMessage("Sign in to record a demo purchase first.");return} if(!cart.length){setMessage("Your bag is empty.");return} try { await createOrder(cart.map(l=>({id:l.product.id,name:l.product.name,price:l.product.price,quantity:l.quantity,image:l.product.image,category:l.product.category,size:l.size}))); cart.forEach(l=>remove(l.product.id,l.size));setMessage("Demo purchase recorded. No payment was processed."); } catch(error) { setMessage(error instanceof Error?error.message:"The order could not be saved."); } }
+  const { cart, remove } = useStore();
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    if (!localStorage.getItem("jf-access-token")) {
+      setSignedIn(false);
+      return;
+    }
+    currentUser().then(() => active && setSignedIn(true)).catch(() => {
+      signOut();
+      if (active) setSignedIn(false);
+    });
+    return () => { active = false; };
+  }, []);
+
+  async function place() {
+    if (!cart.length) { setMessage("Your bag is empty."); return; }
+    try {
+      await createOrder(cart.map(l => ({ id:l.product.id, name:l.product.name, price:l.product.price, quantity:l.quantity, image:l.product.image, category:l.product.category, size:l.size })));
+      cart.forEach(l => remove(l.product.id, l.size));
+      setMessage("Demo purchase recorded. No payment was processed.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "The order could not be saved."); }
+  }
+
+  if (signedIn === null) return <main className="page-shell"><p role="status">Checking your account…</p></main>;
+  if (!signedIn) return <main className="checkout-gate" aria-label="Sign in required to checkout">
+    <section className="checkout-gate-card" role="dialog" aria-modal="true" aria-labelledby="checkout-gate-title">
+      <p className="eyebrow">JETHU FASHION · CHECKOUT</p>
+      <h1 id="checkout-gate-title">Sign in to continue</h1>
+      <p>Sign in or create an account to checkout and keep track of your order.</p>
+      <div className="checkout-gate-actions">
+        <Link className="button dark" href="/login?next=%2Fcollections%2Fcheckout">SIGN IN</Link>
+        <Link className="button outline" href="/signup?next=%2Fcollections%2Fcheckout">SIGN UP</Link>
+        <Link className="checkout-home-link" href="/">GO BACK TO HOME</Link>
+      </div>
+    </section>
+  </main>;
   return <main className="page-shell"><p className="eyebrow">DEMONSTRATION ONLY</p><h1>CHECKOUT</h1><div className="empty-state"><p>Record a sample order in your local profile. No real payment or delivery will be made.</p><button className="button dark" onClick={place}>PLACE DEMO ORDER</button><p>{message}</p><Link href="/account">Go to profile</Link></div></main>;
 }

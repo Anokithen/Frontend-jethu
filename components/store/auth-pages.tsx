@@ -10,8 +10,8 @@ export function AuthPage({ mode }: { mode: "login" | "signup" | "reset" }) {
   useEffect(()=>{setEmail(new URLSearchParams(window.location.search).get("email")||"");},[]);
   const title={login:"SIGN IN",signup:"CREATE ACCOUNT",reset:"RESET PASSWORD"}[mode];
   async function submit(event:React.FormEvent){event.preventDefault();setBusy(true);setMessage("");try{
-    if(mode==="signup"){const user=await signUp(name.trim(),email.trim().toLowerCase(),password);localStorage.setItem("jf-customer",JSON.stringify(user));router.push(user.role==="admin"?"/admin/products":"/account");return;}
-    if(mode==="login"){const user=await signIn(email.trim().toLowerCase(),password);localStorage.setItem("jf-customer",JSON.stringify(user));router.push(user.role==="admin"?"/admin/products":"/account");return;}
+    if(mode==="signup"){const user=await signUp(name.trim(),email.trim().toLowerCase(),password);localStorage.setItem("jf-customer",JSON.stringify(user));router.push(user.role==="admin"?"/admin/products":"/");return;}
+    if(mode==="login"){const user=await signIn(email.trim().toLowerCase(),password);localStorage.setItem("jf-customer",JSON.stringify(user));router.push(user.role==="admin"?"/admin/products":"/");return;}
     if(!sent){await requestPasswordReset(email.trim().toLowerCase());setSent(true);setMessage("If an eligible account exists, a reset code has been sent. It expires in 5 minutes.");return;}
     await confirmPasswordReset(email.trim().toLowerCase(),code,password);setMessage("Password changed. You can now sign in.");router.push("/login");
   }catch(error){setMessage(error instanceof Error?error.message:"The account service is unavailable.");}finally{setBusy(false);}}
