@@ -68,4 +68,15 @@ export async function uploadProductImage(file: File) {
   if (!response.ok) throw new Error(payload.error || "The image could not be uploaded.");
   return payload.image_url as string;
 }
+export async function getStorefrontSettings() {
+  const result = await request("/storefront/settings");
+  return result as { hero_image_url: string | null };
+}
+export async function saveStorefrontHeroImage(imageUrl: string) {
+  const result = await request("/admin/storefront-settings/hero-image", {
+    method: "PUT",
+    body: JSON.stringify({ image_url: imageUrl }),
+  });
+  return result.hero_image_url as string;
+}
 export function signOut() { localStorage.removeItem("jf-access-token"); localStorage.removeItem("jf-customer"); }
