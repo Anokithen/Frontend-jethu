@@ -1,6 +1,6 @@
 import type { Product } from "@/lib/catalog";
 
-export type AuthUser = { id: number; name: string; email: string; role: "customer" | "admin"; is_banned?: boolean; created_at?: string };
+export type AuthUser = { id: number; name: string; email: string; phone?: string | null; role: "customer" | "admin"; is_banned?: boolean; created_at?: string };
 const configuredApiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
 const apiBase = configuredApiBase || (process.env.NODE_ENV === "development" ? "http://localhost:5000/api/v1" : "");
 
@@ -48,8 +48,8 @@ async function request(path: string, options: RequestInit = {}) {
   return payload;
 }
 
-export async function signUp(name: string, email: string, password: string) {
-  const result = await request("/auth/register", { method: "POST", body: JSON.stringify({ name, email, password }) });
+export async function signUp(name: string, email: string, phone: string, password: string) {
+  const result = await request("/auth/register", { method: "POST", body: JSON.stringify({ name, email, phone, password }) });
   localStorage.setItem("jf-access-token", result.access_token);
   window.dispatchEvent(new Event("jf-session-change"));
   return result.user as AuthUser;
