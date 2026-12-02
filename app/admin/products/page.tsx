@@ -1,2 +1,2 @@
-import { redirect } from "next/navigation";
-export default function LegacyAdminProductsPage() { redirect("/admin/panel"); }
+import { AdminProductCatalogPage } from "@/components/store/account-admin";
+export default function AdminProductsPage() { return <AdminProductCatalogPage />; }
