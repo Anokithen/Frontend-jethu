@@ -1,2 +1,2 @@
-import Storefront from "@/components/store/storefront";
-export default function ProductAdmin() { return <Storefront collection="admin" />; }
+import { redirect } from "next/navigation";
+export default function LegacyAdminProductsPage() { redirect("/admin/panel"); }
