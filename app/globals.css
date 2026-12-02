@@ -29,3 +29,27 @@ body{overflow-x:hidden}.detail-layout{grid-template-columns:minmax(0,1.1fr) minm
 .admin-stats>.admin-stat-link{padding:20px;border:1px solid var(--line);background:#151515}.light .admin-stats>.admin-stat-link{background:#fff}.auth-page{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}.auth-page .account-form{width:min(100%,460px);text-align:left}.auth-page .auth-switch{width:min(100%,460px);text-align:center}.auth-page .admin-access{margin-top:28px}
 
 .checkout-gate{min-height:calc(100vh - 108px);padding:32px 18px;display:grid;place-items:center;background:color-mix(in srgb,var(--paper) 78%,#111 22%)}.checkout-gate-card{width:min(100%,460px);padding:42px 36px;background:var(--paper);border:1px solid var(--line);box-shadow:0 24px 80px #0003;text-align:center}.checkout-gate-card h1{font-size:30px;font-weight:500;margin:8px 0 12px}.checkout-gate-card>p:not(.eyebrow){color:var(--muted);line-height:1.7}.checkout-gate-actions{display:grid;gap:12px;margin-top:26px}.checkout-gate-actions .button{width:100%}.checkout-home-link{padding:12px;font-size:10px;letter-spacing:.12em;text-decoration:underline;text-underline-offset:4px}@media(max-width:500px){.checkout-gate{min-height:calc(100vh - 92px)}.checkout-gate-card{padding:34px 22px}}
+
+@media(min-width:701px){
+  body{font-size:16px}
+  .announcement{font-size:14px}
+  .main-nav a{font-size:14px}
+  .icon-button svg{width:24px;height:24px}
+  .icon-button small{font-size:14px}
+  .eyebrow{font-size:13px}
+  .button{font-size:14px}
+  .hero-note,.hero-image span{font-size:12px}
+  .text-link,.badge,.quick-add,.swatches select,.best-count,.editorial-card small,.editorial-card u,.footer-col b,.footer-col a,.footer-brand,.footer-bottom,.newsletter small,.social-section>small{font-size:13px}
+  .product-name{font-size:16px}
+  .product-meta p{font-size:14px}
+  .product-meta strong{font-size:15px}
+  .trust-strip b{font-size:15px}
+  .trust-strip small{font-size:13px}
+  .newsletter>p:not(.eyebrow),.social-section>p:not(.eyebrow){font-size:16px}
+  .collection-heading>span,.collection-toolbar select,.collection-toolbar input,.collection-toolbar label{font-size:14px}
+  .sales-chart-day{font-size:13px}
+}
+
+.auth-page .local-note{font-size:13px}
+.auth-page .auth-switch{font-size:14px;margin-top:20px}
+.auth-page .admin-access{font-size:12px;margin-top:30px}
