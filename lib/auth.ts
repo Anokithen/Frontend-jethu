@@ -119,7 +119,14 @@ export async function uploadProductImage(file: File) {
 }
 export async function getStorefrontSettings() {
   const result = await request("/storefront/settings");
-  return result as { hero_image_url: string | null };
+  return result as { hero_image_url: string | null; prices_checkout_enabled: boolean };
+}
+export async function savePricesCheckoutEnabled(enabled: boolean) {
+  const result = await request("/admin/storefront-settings/prices-checkout", {
+    method: "PUT",
+    body: JSON.stringify({ enabled }),
+  });
+  return result.prices_checkout_enabled as boolean;
 }
 export async function saveStorefrontHeroImage(imageUrl: string) {
   const result = await request("/admin/storefront-settings/hero-image", {
