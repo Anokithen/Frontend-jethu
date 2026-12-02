@@ -1,14 +1,22 @@
 import type { Product } from "@/lib/catalog";
 
 export type AuthUser = { id: number; name: string; email: string; role: "customer" | "admin"; is_banned?: boolean; created_at?: string };
-const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000/api/v1").replace(/\/$/, "");
+const configuredApiBase = process.env.NEXT_PUBLIC_API_BASE_URL;
+const apiBase = (configuredApiBase || (process.env.NODE_ENV === "development" ? "http://localhost:5000/api/v1" : "")).replace(/\/$/, "");
+
+function apiUrl(path: string) {
+  if (!apiBase) {
+    throw new Error("The API URL is not configured. Set NEXT_PUBLIC_API_BASE_URL in the deployment environment and rebuild.");
+  }
+  return apiBase + path;
+}
 
 function token() { return typeof window === "undefined" ? "" : localStorage.getItem("jf-access-token") || ""; }
 async function request(path: string, options: RequestInit = {}) {
   const headers = new Headers(options.headers);
   headers.set("Content-Type", "application/json");
   if (token()) headers.set("Authorization", "Bearer " + token());
-  const response = await fetch(apiBase + path, { ...options, headers, cache: "no-store" });
+  const response = await fetch(apiUrl(path), { ...options, headers, cache: "no-store" });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.error || "The account service could not complete the request.");
   return payload;
@@ -69,7 +77,7 @@ export async function uploadProductImage(file: File) {
   form.append("image", file);
   const headers = new Headers();
   if (token()) headers.set("Authorization", "Bearer " + token());
-  const response = await fetch(apiBase + "/products/upload-image", {
+  const response = await fetch(apiUrl("/products/upload-image"), {
     method: "POST",
     headers,
     body: form,
