@@ -17,5 +17,5 @@ export default async function InformationPage({ params }: { params: Promise<{ sl
   const { slug } = await params;
   if (slug === "order-tracking") return <Storefront collection="order-tracking" />;
   const page = copy[slug] ?? { title: "JETHU FASHION", body: "This information page is being prepared." };
-  return <><header className="site-header"><Link className="wordmark" href="/">JETHU <span>FASHION</span></Link><Link href="/collections/new-in">SHOP NEW IN →</Link></header><main className="page-shell info-page"><p className="eyebrow">JETHU FASHION · SRI LANKA</p><h1>{page.title}</h1><p>{page.body}</p><Link className="button dark" href="/">BACK TO HOME</Link></main></>;
+  return <><header className="site-header info-header"><Link className="wordmark" href="/">JETHU <span>FASHION</span></Link><Link href="/collections/new-in">SHOP NEW IN →</Link></header><main className="page-shell info-page"><p className="eyebrow">JETHU FASHION · SRI LANKA</p><h1>{page.title}</h1><p>{page.body}</p><Link className="button dark" href="/">BACK TO HOME</Link></main></>;
 }

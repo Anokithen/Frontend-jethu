@@ -1,6 +1,7 @@
-import { Geist, Geist_Mono, Nunito_Sans, Noto_Sans } from "next/font/google"
+import { Geist_Mono, Nunito_Sans, Noto_Sans } from "next/font/google"
 
 import "./globals.css"
+import "./responsive.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { cn } from "@/lib/utils";
 import { StoreProvider } from "@/components/store/store-context";

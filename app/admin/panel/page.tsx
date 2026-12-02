@@ -1,2 +1,2 @@
-import Storefront from "@/components/store/storefront";
-export default function AdminPanelPage() { return <Storefront collection="admin" />; }
+import { AdminPage } from "@/components/store/account-admin";
+export default function AdminPanelPage() { return <AdminPage />; }
