@@ -9,20 +9,44 @@ export function useBrandIntroVisible() { return useContext(BrandIntroContext); }
 
 export function BrandIntro({ children }: { children: ReactNode }) {
   const [visible, setVisible] = useState(true);
+  const [opening, setOpening] = useState(0);
   const contentRef = useRef<HTMLDivElement>(null);
   const skipRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!visible) {
-      try { sessionStorage.setItem("jf-intro-seen", "true"); } catch {}
-      return;
-    }
-    let seen = false;
-    try { seen = sessionStorage.getItem("jf-intro-seen") === "true"; } catch {}
-    if (seen || window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setVisible(false);
-      return;
-    }
+    let wasHidden = document.hidden;
+    let waitingDialog: HTMLDialogElement | null = null;
+    const replay = () => {
+      if (document.hidden) return;
+      waitingDialog?.removeEventListener("close", replay);
+      // Let an open image editor finish before showing the welcome overlay.
+      waitingDialog = document.querySelector<HTMLDialogElement>("dialog[open]");
+      if (waitingDialog) {
+        waitingDialog.addEventListener("close", replay, { once: true });
+        return;
+      }
+      setOpening(value => value + 1);
+      setVisible(true);
+    };
+    const visibilityChanged = () => {
+      if (document.hidden) { wasHidden = true; return; }
+      if (!wasHidden) return;
+      wasHidden = false;
+      const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+      if (standalone) replay();
+    };
+    const pageShown = (event: PageTransitionEvent) => { if (event.persisted) replay(); };
+    document.addEventListener("visibilitychange", visibilityChanged);
+    window.addEventListener("pageshow", pageShown);
+    return () => {
+      document.removeEventListener("visibilitychange", visibilityChanged);
+      window.removeEventListener("pageshow", pageShown);
+      waitingDialog?.removeEventListener("close", replay);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
 
     const content = contentRef.current;
     const previousOverflow = document.body.style.overflow;
@@ -57,12 +81,13 @@ export function BrandIntro({ children }: { children: ReactNode }) {
         previousFocus.focus({ preventScroll: true });
       }
     };
-  }, [visible]);
+  }, [visible, opening]);
 
   return (
     <BrandIntroContext.Provider value={visible}>
       {visible && (
         <div
+          key={opening}
           className={styles.intro}
           role="dialog"
           aria-modal="true"
