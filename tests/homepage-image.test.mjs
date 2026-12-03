@@ -5,6 +5,7 @@ import vm from "node:vm";
 import ts from "typescript";
 
 const imageUrl = "https://res.cloudinary.com/test/image/upload/v123/homepage.jpg";
+const secondImageUrl = "https://res.cloudinary.com/test/image/upload/v123/second.jpg";
 const source = ts.transpileModule(readFileSync(new URL("../lib/auth.ts", import.meta.url), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText;
@@ -29,6 +30,41 @@ function api(fetch, expire = false) {
   });
   return { ...exports, timeouts };
 }
+
+test("publishing a slideshow sends and confirms every image in order", async () => {
+  const images = [imageUrl, secondImageUrl];
+  const operationId = "6984838b-25c5-4c94-8eae-d7f270f304ac";
+  const client = api(async (_url, options) => {
+    assert.equal(options.headers.get("Authorization"), "Bearer admin-token");
+    assert.deepEqual(JSON.parse(options.body), { image_urls: images, operation_id: operationId });
+    return Response.json({ hero_image_url: images[0], hero_image_urls: images });
+  });
+  assert.deepEqual(Array.from(await client.saveStorefrontHeroImages(images, { operationId })), images);
+});
+
+test("slideshow publishing rejects incomplete or reordered server confirmations", async () => {
+  for (const response of [{ hero_image_url: imageUrl }, { hero_image_urls: [imageUrl] }, { hero_image_urls: [secondImageUrl, imageUrl] }]) {
+    const client = api(async () => Response.json(response));
+    await assert.rejects(client.saveStorefrontHeroImages([imageUrl, secondImageUrl], { operationId: "test" }), /did not confirm/);
+  }
+});
+
+test("slideshow cancellation returns the full previous list including the default", async () => {
+  for (const images of [[imageUrl, secondImageUrl], []]) {
+    const client = api(async (_url, options) => {
+      assert.equal(options.method, "POST");
+      assert.equal(JSON.parse(options.body).operation_id, "test");
+      return Response.json({ cancelled: true, hero_image_urls: images });
+    });
+    assert.deepEqual(Array.from(await client.cancelStorefrontHeroImages("test")), images);
+  }
+});
+
+test("public settings support existing single-image backends", async () => {
+  const client = api(async () => Response.json({ hero_image_url: imageUrl, prices_checkout_enabled: true }));
+  const settings = await client.getStorefrontSettings();
+  assert.deepEqual(Array.from(settings.hero_image_urls), [imageUrl]);
+});
 
 test("publishing sends the uploaded URL with admin authentication", async () => {
   const client = api(async (url, options) => {

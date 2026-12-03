@@ -119,7 +119,10 @@ export async function uploadProductImage(file: File, signal?: AbortSignal) {
 }
 export async function getStorefrontSettings() {
   const result = await request("/storefront/settings");
-  return result as { hero_image_url: string | null; prices_checkout_enabled: boolean };
+  return {
+    ...result,
+    hero_image_urls: Array.isArray(result.hero_image_urls) ? result.hero_image_urls : result.hero_image_url ? [result.hero_image_url] : [],
+  } as { hero_image_url: string | null; hero_image_urls: string[]; prices_checkout_enabled: boolean };
 }
 export async function savePricesCheckoutEnabled(enabled: boolean) {
   const result = await request("/admin/storefront-settings/prices-checkout", {
@@ -149,5 +152,27 @@ export async function cancelStorefrontHeroImage(operationId: string, signal?: Ab
     throw new Error("The server did not confirm cancellation. Please try cancelling again.");
   }
   return result.hero_image_url as string | null;
+}
+export async function saveStorefrontHeroImages(imageUrls: string[], options: { operationId: string; signal?: AbortSignal }) {
+  const result = await request("/admin/storefront-settings/hero-image", {
+    method: "PUT",
+    body: JSON.stringify({ image_urls: imageUrls, operation_id: options.operationId }),
+    signal: options.signal,
+  });
+  if (!Array.isArray(result.hero_image_urls) || JSON.stringify(result.hero_image_urls) !== JSON.stringify(imageUrls)) {
+    throw new Error("The server did not confirm all homepage images. Please try publishing again.");
+  }
+  return result.hero_image_urls as string[];
+}
+export async function cancelStorefrontHeroImages(operationId: string, signal?: AbortSignal) {
+  const result = await request("/admin/storefront-settings/hero-image/cancel", {
+    method: "POST",
+    body: JSON.stringify({ operation_id: operationId }),
+    signal,
+  });
+  if (result.cancelled !== true || !Array.isArray(result.hero_image_urls) || !result.hero_image_urls.every((url: unknown) => typeof url === "string")) {
+    throw new Error("The server did not confirm slideshow cancellation. Please try cancelling again.");
+  }
+  return result.hero_image_urls as string[];
 }
 export function signOut() { localStorage.removeItem("jf-access-token"); localStorage.removeItem("jf-customer"); if(typeof window!=="undefined") window.dispatchEvent(new Event("jf-session-change")); }

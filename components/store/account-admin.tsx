@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { money, type Product } from "@/lib/catalog";
-import { DEFAULT_HERO_IMAGE_URL, useStore } from "./store-context";
-import { HeroImagePreview } from "./hero-image-preview";
-import { checkAdmin, createCatalogProduct, currentUser, deleteCatalogProduct, listUsers, listAdminOrders, signOut, updateCatalogProduct, uploadProductImage, saveStorefrontHeroImage, cancelStorefrontHeroImage, getMyOrders, getUserActivity, setUserBanned, createOrder, savePricesCheckoutEnabled, type AuthUser } from "@/lib/auth";
+import { useStore } from "./store-context";
+import { HeroImageSettings } from "./hero-image-settings";
+import { checkAdmin, createCatalogProduct, currentUser, deleteCatalogProduct, listUsers, listAdminOrders, signOut, updateCatalogProduct, getMyOrders, getUserActivity, setUserBanned, createOrder, savePricesCheckoutEnabled, type AuthUser } from "@/lib/auth";
 
 type Customer = AuthUser;
 type Purchase = { id: string; email?: string; created: string; total: number; lines: { name: string; category?: string; size?: string; quantity: number; price: number }[] };
@@ -71,133 +71,14 @@ export function AdminAccountsPage() {
 
 const blank = (): Omit<Product,"id"> => ({ slug:"", name:"", category:"Women", price:0, image:"", color:"#c9ad6a", colorName:"Gold", sizes:["S","M","L"], isNew:true, description:"", material:"", fit:"Regular" });
 export function AdminPage() {
-  const { catalog, heroImageUrl, setHeroImageUrl, pricesCheckoutEnabled, setPricesCheckoutEnabled } = useStore();
+  const { catalog, pricesCheckoutEnabled, setPricesCheckoutEnabled } = useStore();
   const [access, setAccess] = useState<"checking"|"allowed"|"denied">("checking");
   const [adminOrders, setAdminOrders] = useState<Purchase[]>([]); const [customers, setCustomers] = useState<Customer[]>([]);
-  const [notice, setNotice] = useState(""); const [uploadedHeroImageUrl, setUploadedHeroImageUrl] = useState<string | null>(null); const [heroImageFileName, setHeroImageFileName] = useState(""); const [uploadingHeroImage, setUploadingHeroImage] = useState(false); const [savingHeroImage, setSavingHeroImage] = useState(false); const [heroImageNotice, setHeroImageNotice] = useState("");
-  const heroImageDraft = uploadedHeroImageUrl ?? heroImageUrl;
-  const [cancellingHeroImage, setCancellingHeroImage] = useState(false);
-  const [heroCancelFailed, setHeroCancelFailed] = useState(false);
-  const [hasHeroImageChange, setHasHeroImageChange] = useState(false);
-  const [heroPublishAttempted, setHeroPublishAttempted] = useState(false);
-  const [heroUploadFailed, setHeroUploadFailed] = useState(false);
-  const [heroSelectedFile, setHeroSelectedFile] = useState<File | null>(null);
-  const heroChange = useRef<{ id: string; controller: AbortController | null; publishAttempted: boolean; previousUrl: string } | null>(null);
   const [savingCommerceSetting, setSavingCommerceSetting] = useState(false); const [commerceNotice, setCommerceNotice] = useState("");
   useEffect(() => { let active=true; checkAdmin().then(async()=>{const [users,orders]=await Promise.all([listUsers(),listAdminOrders()]);if(active){setCustomers(users);setAdminOrders(orders as Purchase[]);setAccess("allowed");}}).catch(()=>{if(active)setAccess("denied");}); return ()=>{active=false}; }, []);
-  useEffect(() => () => {
-    heroChange.current?.controller?.abort();
-    heroChange.current = null;
-  }, []);
-  async function uploadHeroImage(file?: File) {
-    if (!file || heroChange.current?.controller || heroChange.current?.publishAttempted || cancellingHeroImage || heroCancelFailed) return;
-    const acceptedTypes = ["image/jpeg", "image/png", "image/webp"];
-    if (!acceptedTypes.includes(file.type)) { setHeroImageNotice("Choose a JPEG, PNG, or WebP image."); return; }
-    if (!file.size) { setHeroImageNotice("The selected image is empty. Choose another image."); return; }
-    if (file.size > 8 * 1024 * 1024) { setHeroImageNotice("Choose an image no larger than 8 MB."); return; }
-    const controller = new AbortController();
-    const change = { id: crypto.randomUUID(), controller: controller as AbortController | null, publishAttempted: false, previousUrl: heroImageUrl };
-    heroChange.current = change;
-    setHasHeroImageChange(true);
-    setHeroPublishAttempted(false);
-    setUploadedHeroImageUrl(null);
-    setHeroUploadFailed(false);
-    setHeroSelectedFile(file);
-    setUploadingHeroImage(true);
-    setHeroImageFileName(file.name);
-    setHeroImageNotice("Uploading image to Cloudinary…");
-    try {
-      const imageUrl = await uploadProductImage(file, controller.signal);
-      if (heroChange.current !== change || controller.signal.aborted) return;
-      setUploadedHeroImageUrl(imageUrl);
-      setHeroImageNotice("Upload complete. Publish it to update the homepage.");
-    } catch(error) {
-      if (heroChange.current !== change || controller.signal.aborted) return;
-      setHeroUploadFailed(true);
-      setHeroImageNotice(error instanceof Error ? error.message : "The image could not be uploaded.");
-    } finally {
-      if (heroChange.current === change && !controller.signal.aborted) {
-        change.controller = null;
-        setUploadingHeroImage(false);
-      }
-    }
-  }
-  async function saveHeroImage() {
-    const change = heroChange.current;
-    if (!uploadedHeroImageUrl || !change || change.controller || cancellingHeroImage || heroCancelFailed) return;
-    const controller = new AbortController();
-    change.controller = controller;
-    change.publishAttempted = true;
-    setHeroPublishAttempted(true);
-    setSavingHeroImage(true);
-    setHeroImageNotice("Saving the homepage image…");
-    try {
-      const savedUrl = await saveStorefrontHeroImage(uploadedHeroImageUrl, { operationId: change.id, signal: controller.signal });
-      if (heroChange.current !== change || controller.signal.aborted) return;
-      setHeroImageUrl(savedUrl);
-      setUploadedHeroImageUrl(null);
-      setHeroImageFileName("");
-      setHeroSelectedFile(null);
-      heroChange.current = null;
-      setHasHeroImageChange(false);
-      setHeroPublishAttempted(false);
-      setSavingHeroImage(false);
-      setHeroImageNotice("The Everyday Edit image is live on the homepage.");
-    } catch(error) {
-      if (heroChange.current !== change || controller.signal.aborted) return;
-      setHeroImageNotice(error instanceof Error ? error.message : "The homepage image could not be saved.");
-    } finally {
-      if (heroChange.current === change && !controller.signal.aborted) {
-        change.controller = null;
-        setSavingHeroImage(false);
-      }
-    }
-  }
-  async function cancelHeroImage() {
-    const change = heroChange.current;
-    if (!change || cancellingHeroImage) return;
-    change.controller?.abort();
-    change.controller = null;
-    setUploadingHeroImage(false);
-    setSavingHeroImage(false);
-    setUploadedHeroImageUrl(null);
-    setHeroImageFileName("");
-    setHeroSelectedFile(null);
-    setHeroUploadFailed(false);
-    setHeroImageUrl(change.previousUrl);
-    setHeroCancelFailed(false);
-    if (!change.publishAttempted) {
-      heroChange.current = null;
-      setHasHeroImageChange(false);
-      setHeroImageNotice("Image change cancelled. The current homepage image is unchanged.");
-      return;
-    }
-    const controller = new AbortController();
-    change.controller = controller;
-    setCancellingHeroImage(true);
-    setHeroImageNotice("Cancelling the image change and restoring the previous homepage image…");
-    try {
-      const restoredUrl = await cancelStorefrontHeroImage(change.id, controller.signal);
-      if (heroChange.current !== change || controller.signal.aborted) return;
-      setHeroImageUrl(restoredUrl || DEFAULT_HERO_IMAGE_URL);
-      heroChange.current = null;
-      setHasHeroImageChange(false);
-      setHeroPublishAttempted(false);
-      setHeroImageNotice("Image change cancelled. The homepage image has been restored.");
-    } catch(error) {
-      if (heroChange.current !== change || controller.signal.aborted) return;
-      setHeroCancelFailed(true);
-      setHeroImageNotice(`${error instanceof Error ? error.message : "Cancellation failed."} Click RETRY CANCEL to confirm the homepage image is restored.`);
-    } finally {
-      if (!controller.signal.aborted) {
-        if (heroChange.current === change) change.controller = null;
-        setCancellingHeroImage(false);
-      }
-    }
-  }
   if(access==="checking") return <main className="page-shell"><p>Checking admin access…</p></main>;
   if(access==="denied") return <main className="page-shell"><p className="eyebrow">ADMIN AREA</p><h1>ADMIN SIGN IN REQUIRED</h1><p className="local-note">Sign in with an administrator account to open store management.</p><Link className="button dark" href="/account">SIGN IN</Link></main>;
-  return <main className="page-shell admin-page"><p className="eyebrow">JETHU FASHION · ADMIN</p><h1>STORE CONTROL CENTER</h1><p className="local-note">New and edited products are saved to the backend and shown across the storefront. New products are marked as new arrivals by default. Orders are recorded per customer account.</p><section className="profile-card commerce-visibility-admin"><h2>GOD Button</h2><p>Control whether visitors can see product prices and access the checkout area.</p><button type="button" className={pricesCheckoutEnabled ? "button dark" : "button outline"} disabled={savingCommerceSetting} aria-pressed={pricesCheckoutEnabled} onClick={async()=>{const next=!pricesCheckoutEnabled;setSavingCommerceSetting(true);setCommerceNotice("");try{const saved=await savePricesCheckoutEnabled(next);setPricesCheckoutEnabled(saved);setCommerceNotice(saved?"Product prices and checkout are visible.":"Product prices and checkout are hidden from visitors.");}catch(error){setCommerceNotice(error instanceof Error?error.message:"Could not update the store setting.");}finally{setSavingCommerceSetting(false);}}}>{savingCommerceSetting?"SAVING…":pricesCheckoutEnabled?"GOD Button · ON":"GOD Button · OFF"}</button>{commerceNotice&&<p className="admin-notice" role="status">{commerceNotice}</p>}</section><section className="profile-card hero-image-admin"><h2>EVERYDAY EDIT HOMEPAGE IMAGE</h2><p>Choose an image to upload it to Cloudinary, then publish it for every visitor. The saved Cloudinary URL can be reused elsewhere.</p><div className="hero-image-controls">{heroImageDraft && <HeroImagePreview key={heroImageDraft} src={heroImageDraft} busyLabel={uploadingHeroImage ? "Uploading image…" : savingHeroImage ? "Publishing image…" : cancellingHeroImage ? "Restoring previous image…" : undefined}/>}<label className={`hero-upload-control${uploadingHeroImage ? " is-uploading" : ""}`}><span className="hero-upload-heading">{uploadingHeroImage ? "Uploading your image…" : "Choose a homepage image"}</span><span className="hero-upload-specs">Accepted formats: JPEG, PNG, WebP · Maximum file size: 8 MB</span>{heroImageFileName && <span className="hero-upload-filename">Selected: {heroImageFileName}</span>}<span className="button outline hero-browse-button">{uploadingHeroImage ? "UPLOADING…" : "BROWSE FILES"}</span><input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploadingHeroImage || savingHeroImage || cancellingHeroImage || heroCancelFailed || heroPublishAttempted} onChange={e=>{void uploadHeroImage(e.currentTarget.files?.[0]);e.currentTarget.value=""}}/></label></div>{heroImageNotice && <p className="admin-notice" role={heroUploadFailed ? "alert" : "status"} aria-live="polite">{heroImageNotice}</p>}<div className="form-actions hero-image-actions">{heroUploadFailed && heroSelectedFile && <button type="button" className="button outline" onClick={()=>void uploadHeroImage(heroSelectedFile)}>RETRY UPLOAD</button>}<button type="button" className="button dark" aria-busy={savingHeroImage} disabled={!uploadedHeroImageUrl || uploadingHeroImage || savingHeroImage || cancellingHeroImage || heroCancelFailed} onClick={()=>void saveHeroImage()}>{savingHeroImage ? "PUBLISHING…" : heroUploadFailed ? "UPLOAD REQUIRED TO PUBLISH" : "PUBLISH HOMEPAGE IMAGE"}</button><button type="button" className="button outline" disabled={!hasHeroImageChange || cancellingHeroImage} onClick={()=>void cancelHeroImage()}>{cancellingHeroImage ? "CANCELLING…" : heroCancelFailed ? "RETRY CANCEL" : "CANCEL"}</button></div></section><div className="admin-stats"><Link href="/admin/products" className="admin-stat-link"><b>{catalog.length}</b><span>Products · manage catalogue</span></Link><Link href="/admin/accounts" className="admin-stat-link"><b>{customers.length}</b><span>Accounts · manage</span></Link><div><b>{adminOrders.length}</b><span>Demo orders</span></div><div><b>{money(adminOrders.reduce((sum,o)=>sum+o.total,0))}</b><span>Demo revenue</span></div></div><SalesAreaChart orders={adminOrders}/><section className="profile-card"><h2>RECENT DEMO ORDERS</h2>{adminOrders.length?adminOrders.slice(0,8).map(order=><div className="admin-record" key={order.id}><b>{order.id}</b><span>{order.email}</span><span>{new Date(order.created).toLocaleDateString()}</span><strong>{money(order.total)}</strong></div>):<p>Account order history is available in account management.</p>}</section><section className="profile-card"><h2>CUSTOMER ACCOUNTS</h2>{customers.length?customers.map(user=><div className="admin-record" key={user.email}><b>{user.name}</b><span>{user.email}</span><span>Mobile: {user.phone || "Not provided"}</span><span>{user.role}</span></div>):<p>No accounts registered yet.</p>}</section></main>;
+  return <main className="page-shell admin-page"><p className="eyebrow">JETHU FASHION · ADMIN</p><h1>STORE CONTROL CENTER</h1><p className="local-note">New and edited products are saved to the backend and shown across the storefront. New products are marked as new arrivals by default. Orders are recorded per customer account.</p><section className="profile-card commerce-visibility-admin"><h2>GOD Button</h2><p>Control whether visitors can see product prices and access the checkout area.</p><button type="button" className={pricesCheckoutEnabled ? "button dark" : "button outline"} disabled={savingCommerceSetting} aria-pressed={pricesCheckoutEnabled} onClick={async()=>{const next=!pricesCheckoutEnabled;setSavingCommerceSetting(true);setCommerceNotice("");try{const saved=await savePricesCheckoutEnabled(next);setPricesCheckoutEnabled(saved);setCommerceNotice(saved?"Product prices and checkout are visible.":"Product prices and checkout are hidden from visitors.");}catch(error){setCommerceNotice(error instanceof Error?error.message:"Could not update the store setting.");}finally{setSavingCommerceSetting(false);}}}>{savingCommerceSetting?"SAVING…":pricesCheckoutEnabled?"GOD Button · ON":"GOD Button · OFF"}</button>{commerceNotice&&<p className="admin-notice" role="status">{commerceNotice}</p>}</section><HeroImageSettings/><div className="admin-stats"><Link href="/admin/products" className="admin-stat-link"><b>{catalog.length}</b><span>Products · manage catalogue</span></Link><Link href="/admin/accounts" className="admin-stat-link"><b>{customers.length}</b><span>Accounts · manage</span></Link><div><b>{adminOrders.length}</b><span>Demo orders</span></div><div><b>{money(adminOrders.reduce((sum,o)=>sum+o.total,0))}</b><span>Demo revenue</span></div></div><SalesAreaChart orders={adminOrders}/><section className="profile-card"><h2>RECENT DEMO ORDERS</h2>{adminOrders.length?adminOrders.slice(0,8).map(order=><div className="admin-record" key={order.id}><b>{order.id}</b><span>{order.email}</span><span>{new Date(order.created).toLocaleDateString()}</span><strong>{money(order.total)}</strong></div>):<p>Account order history is available in account management.</p>}</section><section className="profile-card"><h2>CUSTOMER ACCOUNTS</h2>{customers.length?customers.map(user=><div className="admin-record" key={user.email}><b>{user.name}</b><span>{user.email}</span><span>Mobile: {user.phone || "Not provided"}</span><span>{user.role}</span></div>):<p>No accounts registered yet.</p>}</section></main>;
 }
 
 export function AdminProductCatalogPage() {

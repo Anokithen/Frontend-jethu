@@ -2,6 +2,12 @@
 
 Next.js 16 storefront and account dashboard for Jethu Fashion.
 
+## Homepage slideshow
+
+In **Admin dashboard → Everyday Edit homepage slideshow**, select **Add images** to upload multiple JPEG, PNG, or WebP files (up to 10 images, 8 MB each). Preview, remove, or move images earlier, then select **Publish homepage slideshow**. Failed uploads can be retried without uploading successful files again. Cancel discards drafts or restores the previous slideshow after a publish attempt.
+
+The homepage loops through the published images every 3 seconds, with rounded white progress bars over the image. Visitors can select an image or pause playback. Playback waits for the opening animation and image loading, and pauses when the carousel or browser tab is hidden. Deploy the matching backend update first; existing single-image settings remain supported and no database migration is required.
+
 ## Local development
 
 ```bash

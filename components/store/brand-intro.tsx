@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import styles from "./brand-intro.module.css";
+
+const BrandIntroContext = createContext(false);
+export function useBrandIntroVisible() { return useContext(BrandIntroContext); }
 
 export function BrandIntro({ children }: { children: ReactNode }) {
   const [visible, setVisible] = useState(true);
@@ -48,7 +51,7 @@ export function BrandIntro({ children }: { children: ReactNode }) {
   }, [visible]);
 
   return (
-    <>
+    <BrandIntroContext.Provider value={visible}>
       {visible && (
         <div
           className={styles.intro}
@@ -86,6 +89,6 @@ export function BrandIntro({ children }: { children: ReactNode }) {
       )}
       <noscript><style>{`.${styles.intro} { display: none !important; }`}</style></noscript>
       <div ref={contentRef} className={styles.content}>{children}</div>
-    </>
+    </BrandIntroContext.Provider>
   );
 }
