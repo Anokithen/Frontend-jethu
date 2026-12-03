@@ -15,8 +15,9 @@ export function AuthPage({ mode }: { mode: "login" | "signup" | "reset" }) {
     if(!sent){await requestPasswordReset(email.trim().toLowerCase());setSent(true);setMessage("If an eligible account exists, a reset code has been sent. It expires in 5 minutes.");return;}
     await confirmPasswordReset(email.trim().toLowerCase(),code,password);setMessage("Password changed. You can now sign in.");router.push("/login");
   }catch(error){setMessage(error instanceof Error?error.message:"The account service is unavailable.");}finally{setBusy(false);}}
-  return <main className="page-shell account-page auth-page"><p className="eyebrow">JETHU FASHION · ACCOUNT</p><h1>{title}</h1><p className="local-note">{mode==="reset"?"Request a one time code by email, then choose a new password.":"Your account details stay private and are used to manage your Jethu Fashion orders."}</p>
-    <form className="account-form" onSubmit={submit}>{mode==="signup"&&<><label>Full name<input value={name} onChange={e=>setName(e.target.value)} autoComplete="name" required maxLength={120}/></label><label>Mobile phone number<input type="tel" value={phone} onChange={e=>setPhone(e.target.value)} autoComplete="tel" required minLength={7} maxLength={20} placeholder="+94 7X XXX XXXX"/></label></>}
+  return <main className="page-shell account-page auth-page"><section className="auth-intro"><Link className="auth-brand" href="/">JETHU <span>FASHION</span></Link><p className="eyebrow">JETHU FASHION · ACCOUNT</p><h1 id="auth-page-title">{title}</h1><p className="local-note">{mode==="reset"?"Request a one time code by email, then choose a new password.":"Your account details stay private and are used to manage your Jethu Fashion orders."}</p>
+    </section><section className="auth-content" aria-labelledby="auth-page-title">
+    <form className="account-form" aria-labelledby="auth-page-title" onSubmit={submit}>{mode==="signup"&&<><label>Full name<input value={name} onChange={e=>setName(e.target.value)} autoComplete="name" required maxLength={120}/></label><label>Mobile phone number<input type="tel" value={phone} onChange={e=>setPhone(e.target.value)} autoComplete="tel" required minLength={7} maxLength={20} placeholder="+94 7X XXX XXXX"/></label></>}
       <label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" required maxLength={254}/></label>
       {mode==="reset"&&sent&&<label>6 digit code<input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,"").slice(0,6))} minLength={6} maxLength={6} required/></label>}
       {(mode==="login"||mode==="signup"||(mode==="reset"&&sent))&&<label>{mode==="reset"?"New password":"Password"}<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete={mode==="login"?"current-password":"new-password"} minLength={8} maxLength={256} required/></label>}
@@ -26,5 +27,6 @@ export function AuthPage({ mode }: { mode: "login" | "signup" | "reset" }) {
     </form>
     <p className="auth-switch">{mode==="login"?<><Link href="/signup">Create an account</Link> · <Link href="/forgot-password">Forgot password?</Link></>:mode==="signup"?<Link href="/login">Already have an account? Sign in</Link>:<Link href="/login">Back to sign in</Link>}</p>
     <p className="admin-access"><Link href="/">Back to home</Link></p>
+    </section>
   </main>;
 }

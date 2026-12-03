@@ -15,3 +15,9 @@
 .imageActions button { min-height: 44px; padding: 8px 12px; background: transparent; border: 1px solid var(--line); font-size: 13px; }
 .imageActions button:hover:not(:disabled) { border-color: var(--accent); }
 .imageActions button:disabled { opacity: .4; cursor: default; }
+@media (min-width: 1024px) {
+  .previews { gap: 24px; padding-bottom: 20px; }
+  .imageCard { flex-basis: clamp(240px, 23vw, 320px); }
+  .galleryToolbar { margin-top: 28px; }
+  .imageActions button { flex: 1 1 auto; }
+}

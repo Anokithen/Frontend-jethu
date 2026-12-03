@@ -44,7 +44,7 @@ export function HeroSlideshow({ images }: { images: string[] }) {
   return (
     <div ref={regionRef} className={styles.slideshow} role="region" aria-roledescription="carousel" aria-label="The Everyday Edit">
       {slides.map((url, position) => (position === index || loaded.has(url) || (position === (index + 1) % slides.length && loaded.has(slides[index]))) && (
-        <Image fill sizes="(max-width: 700px) 100vw, 56vw" loading={position === index ? "eager" : "lazy"} fetchPriority={position === index ? "high" : "low"} key={url} className={`${styles.image} ${position === index ? styles.active : ""}`} src={url} unoptimized={!/^https:\/\/(images\.unsplash\.com|res\.cloudinary\.com)\//.test(url)}
+        <Image fill sizes="(max-width: 700px) 100vw, (max-width: 1023px) 56vw, (max-width: 1728px) 58vw, 1003px" loading={position === index ? "eager" : "lazy"} fetchPriority={position === index ? "high" : "low"} key={url} className={`${styles.image} ${position === index ? styles.active : ""}`} src={url} unoptimized={!/^https:\/\/(images\.unsplash\.com|res\.cloudinary\.com)\//.test(url)}
           alt={`The Everyday Edit — image ${position + 1} of ${slides.length}`} aria-hidden={position !== index} style={images.length ? { objectPosition: "center" } : undefined}
           ref={image => { if (image?.complete && image.naturalWidth) imageLoaded(url); }}
           onLoad={() => imageLoaded(url)}

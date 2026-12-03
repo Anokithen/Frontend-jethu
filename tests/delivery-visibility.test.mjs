@@ -12,6 +12,7 @@ let store;
 const link = ({ children, href, ...props }) => React.createElement("a", { href, ...props }, children);
 const mocks = {
   "next/link": link,
+  "next/navigation": { usePathname: () => "/" },
   "next/dynamic": () => () => null,
   "next-themes": { useTheme: () => ({ resolvedTheme: "dark", setTheme() {} }) },
   "./store-context": { useStore: () => store },

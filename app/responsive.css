@@ -102,6 +102,8 @@ button svg, a svg { flex-shrink: 0; }
 .info-header { flex-wrap: wrap; height: auto; min-height: 78px; padding-block: 12px; }
 .info-header > a:last-child { font-size: 14px; }
 .info-page { max-width: 900px; }
+.auth-brand { display: none; }
+.auth-intro, .auth-content { width: min(100%, 460px); }
 @media (max-width: 1279px) {
   .site-header:not(.info-header) { height: 76px; }
   .mobile-menu { display: inline-flex; }

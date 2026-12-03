@@ -14,3 +14,4 @@
 .productMeta span { color: var(--muted); font-size: 12px; }
 .frame .loading { width: fit-content; margin: 16px; padding: 12px; background: #ffffffed; color: #24231f; font-size: 16px; border-radius: 4px; }
 @media (max-width: 700px) { .stage { height: 360px; max-height: 48dvh; } }
+@media (min-width: 1024px) { .stage { height: clamp(360px, 48dvh, 580px); max-height: none; } }

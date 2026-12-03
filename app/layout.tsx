@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 
 import "./globals.css"
 import "./responsive.css"
+import "./desktop.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { cn } from "@/lib/utils";
 import { StoreProvider } from "@/components/store/store-context";
