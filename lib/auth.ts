@@ -27,7 +27,7 @@ function apiUrl(path: string) {
 }
 
 function token() { return typeof window === "undefined" ? "" : localStorage.getItem("jf-access-token") || ""; }
-async function request(path: string, options: RequestInit = {}) {
+async function request(path: string, options: RequestInit = {}, timeoutMs = 20000) {
   const headers = new Headers(options.headers);
   if (options.body !== undefined && !(options.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
@@ -35,16 +35,23 @@ async function request(path: string, options: RequestInit = {}) {
   if (token()) headers.set("Authorization", "Bearer " + token());
   const url = apiUrl(path);
   let response: Response;
+  let payload;
   try {
-    response = await fetch(url, { ...options, headers, cache: "no-store" });
+    response = await fetch(url, { ...options, headers, cache: "no-store", signal: options.signal ?? AbortSignal.timeout(timeoutMs) });
+    payload = await response.json().catch(error => {
+      if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) throw error;
+      return {};
+    });
   } catch (error) {
+    if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+      throw new Error("The server took too long to respond. Please check your connection and try again.");
+    }
     if (error instanceof TypeError) {
       throw new Error(`Could not reach the API at ${url}. Check that the Railway service is online and that FRONTEND_ORIGINS on Railway includes this site's exact origin (${window.location.origin}). Also confirm the Vercel NEXT_PUBLIC_API_BASE_URL points to the Railway domain.`);
     }
     throw error;
   }
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || "The account service could not complete the request.");
+  if (!response.ok) throw new Error(payload.error || payload.msg || "The account service could not complete the request.");
   return payload;
 }
 
@@ -101,21 +108,11 @@ export async function deleteCatalogProduct(id: string) {
 export async function uploadProductImage(file: File) {
   const form = new FormData();
   form.append("image", file);
-  const headers = new Headers();
-  if (token()) headers.set("Authorization", "Bearer " + token());
-  const url = apiUrl("/products/upload-image");
-  let response: Response;
-  try {
-    response = await fetch(url, { method: "POST", headers, body: form, cache: "no-store" });
-  } catch (error) {
-    if (error instanceof TypeError) {
-      throw new Error(`Could not reach the API at ${url}. Check that the Railway service is online and that FRONTEND_ORIGINS on Railway includes this site's exact origin (${window.location.origin}).`);
-    }
-    throw error;
+  const payload = await request("/products/upload-image", { method: "POST", body: form }, 45000);
+  if (typeof payload.image_url !== "string" || !payload.image_url.startsWith("https://res.cloudinary.com/")) {
+    throw new Error("The upload did not return a valid Cloudinary image URL. Please try again.");
   }
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || "The image could not be uploaded.");
-  return payload.image_url as string;
+  return payload.image_url;
 }
 export async function getStorefrontSettings() {
   const result = await request("/storefront/settings");
@@ -133,6 +130,9 @@ export async function saveStorefrontHeroImage(imageUrl: string) {
     method: "PUT",
     body: JSON.stringify({ image_url: imageUrl }),
   });
-  return result.hero_image_url as string;
+  if (typeof result.hero_image_url !== "string" || result.hero_image_url !== imageUrl) {
+    throw new Error("The server did not confirm the homepage image. Please try publishing again.");
+  }
+  return result.hero_image_url;
 }
 export function signOut() { localStorage.removeItem("jf-access-token"); localStorage.removeItem("jf-customer"); if(typeof window!=="undefined") window.dispatchEvent(new Event("jf-session-change")); }

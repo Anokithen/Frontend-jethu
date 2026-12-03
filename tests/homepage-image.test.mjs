@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+import ts from "typescript";
+
+const imageUrl = "https://res.cloudinary.com/test/image/upload/v123/homepage.jpg";
+const source = ts.transpileModule(readFileSync(new URL("../lib/auth.ts", import.meta.url), "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+}).outputText;
+
+function api(fetch, expire = false) {
+  const exports = {};
+  const timeouts = [];
+  vm.runInNewContext(source, {
+    exports, fetch, URL, Headers, FormData, Error, TypeError,
+    process: { env: { NEXT_PUBLIC_API_BASE_URL: "https://api.example.test/api/v1" } },
+    window: { location: { origin: "https://shop.example.test" } },
+    localStorage: { getItem: () => "admin-token" },
+    AbortSignal: {
+      timeout(ms) {
+        timeouts.push(ms);
+        const controller = new AbortController();
+        if (expire) queueMicrotask(() => controller.abort(new DOMException("Timed out", "TimeoutError")));
+        return controller.signal;
+      },
+    },
+  });
+  return { ...exports, timeouts };
+}
+
+test("publishing sends the uploaded URL with admin authentication", async () => {
+  const client = api(async (url, options) => {
+    assert.equal(url, "https://api.example.test/api/v1/admin/storefront-settings/hero-image");
+    assert.equal(options.method, "PUT");
+    assert.equal(options.headers.get("Authorization"), "Bearer admin-token");
+    assert.equal(JSON.parse(options.body).image_url, imageUrl);
+    return Response.json({ hero_image_url: imageUrl });
+  });
+  assert.equal(await client.saveStorefrontHeroImage(imageUrl), imageUrl);
+  assert.deepEqual(client.timeouts, [20000]);
+});
+
+test("publishing reports an expired admin session", async () => {
+  const client = api(async () => Response.json({ msg: "Token has expired" }, { status: 401 }));
+  await assert.rejects(client.saveStorefrontHeroImage(imageUrl), /Token has expired/);
+});
+
+test("publishing requires the server to confirm the selected image", async () => {
+  const client = api(async () => Response.json({ hero_image_url: "https://res.cloudinary.com/test/old.jpg" }));
+  await assert.rejects(client.saveStorefrontHeroImage(imageUrl), /did not confirm/);
+});
+
+test("a stalled publish times out and can be retried", async () => {
+  let stalled = true;
+  const client = api(async (_url, options) => {
+    if (!stalled) return Response.json({ hero_image_url: imageUrl });
+    return new Promise((_resolve, reject) => {
+      options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true });
+    });
+  }, true);
+  await assert.rejects(client.saveStorefrontHeroImage(imageUrl), /too long to respond/);
+  stalled = false;
+  assert.equal(await client.saveStorefrontHeroImage(imageUrl), imageUrl);
+});
+
+test("the timeout also covers a stalled response body", async () => {
+  const client = api(async (_url, options) => ({
+    ok: true,
+    json: () => Promise.reject(options.signal.reason),
+  }), true);
+  await assert.rejects(client.saveStorefrontHeroImage(imageUrl), /too long to respond/);
+});
+
+test("image uploads keep multipart encoding and allow 45 seconds", async () => {
+  const client = api(async (url, options) => {
+    assert.equal(url, "https://api.example.test/api/v1/products/upload-image");
+    assert.equal(options.headers.has("Content-Type"), false);
+    assert.equal(options.body.get("image").name, "hero.png");
+    return Response.json({ image_url: imageUrl }, { status: 201 });
+  });
+  assert.equal(await client.uploadProductImage(new File(["image"], "hero.png", { type: "image/png" })), imageUrl);
+  assert.deepEqual(client.timeouts, [45000]);
+});

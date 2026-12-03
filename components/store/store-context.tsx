@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { products as demoProducts, type Product } from "@/lib/catalog";
 import { getStorefrontSettings, getWishlist, listProducts, saveWishlist } from "@/lib/auth";
 
@@ -9,8 +10,18 @@ type StoreContextValue = { cart: CartLine[]; wishlist: string[]; catalog: Produc
 const StoreContext = createContext<StoreContextValue | null>(null);
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartLine[]>([]); const [wishlist, setWishlist] = useState<string[]>([]); const [catalog, setCatalog] = useState<Product[]>(demoProducts); const [ready, setReady] = useState(false);
-  const [heroImageUrl, setHeroImageUrl] = useState("https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=1300&q=90");
-  const [pricesCheckoutEnabled, setPricesCheckoutEnabled] = useState(true);
+  const pathname = usePathname();
+  const [heroImageUrl, updateHeroImageUrl] = useState("https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=1300&q=90");
+  const [pricesCheckoutEnabled, updatePricesCheckoutEnabled] = useState(true);
+  const settingsRevision = useRef(0);
+  const setHeroImageUrl = useCallback<React.Dispatch<React.SetStateAction<string>>>(value => {
+    settingsRevision.current += 1;
+    updateHeroImageUrl(value);
+  }, []);
+  const setPricesCheckoutEnabled = useCallback<React.Dispatch<React.SetStateAction<boolean>>>(value => {
+    settingsRevision.current += 1;
+    updatePricesCheckoutEnabled(value);
+  }, []);
   const [cartToast, setCartToast] = useState(false); const cartToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     let active = true;
@@ -29,12 +40,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return [...productsById.values()];
       });
     }).catch(() => {});
-    getStorefrontSettings().then(settings => {
-      if (active && settings.hero_image_url) setHeroImageUrl(settings.hero_image_url);
-      if (active) setPricesCheckoutEnabled(settings.prices_checkout_enabled !== false);
-    }).catch(() => {});
     return () => { active = false; };
   }, []);
+  useEffect(() => {
+    let active = true;
+    let latestRequest = 0;
+    const refreshSettings = () => {
+      if (document.visibilityState === "hidden") return;
+      const requestId = ++latestRequest;
+      const revision = settingsRevision.current;
+      getStorefrontSettings().then(settings => {
+        // A delayed read must never undo a successful admin publish.
+        if (!active || requestId !== latestRequest || revision !== settingsRevision.current) return;
+        if (settings.hero_image_url) updateHeroImageUrl(settings.hero_image_url);
+        updatePricesCheckoutEnabled(settings.prices_checkout_enabled !== false);
+      }).catch(() => {});
+    };
+    refreshSettings();
+    window.addEventListener("focus", refreshSettings);
+    document.addEventListener("visibilitychange", refreshSettings);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refreshSettings);
+      document.removeEventListener("visibilitychange", refreshSettings);
+    };
+  }, [pathname]);
   useEffect(() => {
     const sync = () => {
       if (!localStorage.getItem("jf-access-token")) return;
@@ -46,7 +76,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
   useEffect(() => { if (ready) { localStorage.setItem("jf-cart", JSON.stringify(cart)); localStorage.setItem("jf-wishlist", JSON.stringify(wishlist)); localStorage.setItem("jf-products", JSON.stringify(catalog)); } }, [cart, wishlist, catalog, ready]);
   useEffect(() => () => { if (cartToastTimer.current) clearTimeout(cartToastTimer.current); }, []);
-  const value = useMemo(() => ({ cart, wishlist, catalog, heroImageUrl, setHeroImageUrl, pricesCheckoutEnabled, setPricesCheckoutEnabled, addProduct: (product: Product) => setCatalog(old => [...old.filter(p => p.id !== product.id), product]), updateProduct: (product: Product) => setCatalog(old => old.map(p => p.id === product.id ? product : p)), deleteProduct: (id: string) => setCatalog(old => old.filter(p => p.id !== id)), add: (product: Product, size: string) => { setCart(old => { const line = old.find(item => item.product.id === product.id && item.size === size); return line ? old.map(item => item === line ? { ...item, quantity: item.quantity + 1 } : item) : [...old, { product, size, quantity: 1 }]; }); setCartToast(true); if (cartToastTimer.current) clearTimeout(cartToastTimer.current); cartToastTimer.current = setTimeout(() => setCartToast(false), 2200); }, remove: (id: string, size?: string) => setCart(old => old.filter(line => line.product.id !== id || (size && line.size !== size))), setQuantity: (id: string, size: string, quantity: number) => setCart(old => old.map(line => line.product.id === id && line.size === size ? { ...line, quantity } : line).filter(line => line.quantity > 0)), toggleWish: (id: string) => setWishlist(old => { const next = old.includes(id) ? old.filter(item => item !== id) : [...old, id]; if (localStorage.getItem("jf-access-token")) { const products = next.map(productId => catalog.find(product => product.id === productId)).filter((product): product is Product => !!product); void saveWishlist(products).catch(() => {}); } return next; }) }), [cart, wishlist, catalog, heroImageUrl, pricesCheckoutEnabled]);
+  const value = useMemo(() => ({ cart, wishlist, catalog, heroImageUrl, setHeroImageUrl, pricesCheckoutEnabled, setPricesCheckoutEnabled, addProduct: (product: Product) => setCatalog(old => [...old.filter(p => p.id !== product.id), product]), updateProduct: (product: Product) => setCatalog(old => old.map(p => p.id === product.id ? product : p)), deleteProduct: (id: string) => setCatalog(old => old.filter(p => p.id !== id)), add: (product: Product, size: string) => { setCart(old => { const line = old.find(item => item.product.id === product.id && item.size === size); return line ? old.map(item => item === line ? { ...item, quantity: item.quantity + 1 } : item) : [...old, { product, size, quantity: 1 }]; }); setCartToast(true); if (cartToastTimer.current) clearTimeout(cartToastTimer.current); cartToastTimer.current = setTimeout(() => setCartToast(false), 2200); }, remove: (id: string, size?: string) => setCart(old => old.filter(line => line.product.id !== id || (size && line.size !== size))), setQuantity: (id: string, size: string, quantity: number) => setCart(old => old.map(line => line.product.id === id && line.size === size ? { ...line, quantity } : line).filter(line => line.quantity > 0)), toggleWish: (id: string) => setWishlist(old => { const next = old.includes(id) ? old.filter(item => item !== id) : [...old, id]; if (localStorage.getItem("jf-access-token")) { const products = next.map(productId => catalog.find(product => product.id === productId)).filter((product): product is Product => !!product); void saveWishlist(products).catch(() => {}); } return next; }) }), [cart, wishlist, catalog, heroImageUrl, pricesCheckoutEnabled, setHeroImageUrl, setPricesCheckoutEnabled]);
   return <StoreContext.Provider value={value}>{children}{cartToast && <div className="cart-toast" role="status" aria-live="polite"><span aria-hidden="true">✓</span>Added to cart</div>}</StoreContext.Provider>;
 }
 export function useStore() { const value = useContext(StoreContext); if (!value) throw new Error("StoreProvider is missing"); return value; }
