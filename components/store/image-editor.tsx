@@ -37,7 +37,7 @@ export function ImageEditor({ images, initialIndex = 0, includeAll = false, targ
   const initial = initialCrop(includeAll && target === "product" ? 3 / 4 : null);
   const current = settings[index] ?? initial;
   const src = sources[index];
-  const image = loaded?.src === src ? loaded.image : null;
+  const image = loaded && loaded.src === src ? loaded.image : null;
   const crop = image ? cropRect(image.naturalWidth, image.naturalHeight, current) : null;
   const ratio = crop ? crop.width / crop.height : 1;
   const frameWidth = Math.max(1, Math.min(stage.width - 4, (stage.height - 4) * ratio));
