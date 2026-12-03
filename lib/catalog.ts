@@ -1,11 +1,19 @@
 export const womenProductTypes = ["Saree", "Top", "Salwar", "Modern Dress", "Frock", "Skirt", "Blouses", "T-shirt", "Jeans"] as const;
 export type WomenProductType = typeof womenProductTypes[number];
+export type ProductImage = { url: string; label: string };
+export const MAX_PRODUCT_IMAGES = 10;
+export const productImageViews = ["Product view", "Front", "Back", "Left side", "Right side", "Detail"] as const;
 
 export type Product = {
-  id: string; slug: string; name: string; category: string; price: number; image: string;
+  id: string; slug: string; name: string; category: string; price: number; image: string; images?: ProductImage[];
   color: string; colorName: string; sizes: string[]; isNew?: boolean; bestSeller?: boolean;
   description: string; material: string; fit: string; productType?: WomenProductType | "" | null;
 };
+
+export function getProductImages(product: Pick<Product, "image" | "images">): ProductImage[] {
+  const images = Array.isArray(product.images) ? product.images.filter(item => item && typeof item.url === "string" && item.url) : [];
+  return images.length ? images.map(item => ({ url: item.url, label: item.label?.trim() || "Product view" })) : product.image ? [{ url: product.image, label: "Product view" }] : [];
+}
 
 const photo = (id: string, width = 900) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${width}&q=85`;
 

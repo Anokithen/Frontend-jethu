@@ -30,6 +30,7 @@ function load(file, overrides = {}) {
 const catalog = load("lib/catalog.ts");
 mocks["@/lib/catalog"] = catalog;
 mocks["./hero-layout"] = load("components/store/hero-layout.tsx", { "./hero-layout.module.css": {} });
+mocks["./product-gallery"] = load("components/store/product-gallery.tsx", { "./product-gallery.module.css": {} });
 const Storefront = load("components/store/storefront.tsx").default;
 const { InformationContent } = load("components/store/information-page.tsx");
 

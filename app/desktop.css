@@ -139,7 +139,7 @@
   /* Product and bag layouts keep their important controls beside the image. */
   .detail-layout { width: calc(100% - 2 * var(--desktop-gutter)); max-width: 1360px; margin: 0 auto; padding: 40px 0 88px; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: clamp(40px, 5vw, 88px); align-items: start; }
   .detail-image { position: sticky; top: calc(var(--desktop-header-height) + 24px); align-self: start; padding: 24px; background: var(--card); border: 1px solid var(--line); }
-  .detail-image img { width: 100%; height: min(740px, calc(100dvh - var(--desktop-header-height) - 96px)); max-height: none; object-fit: contain; }
+  .detail-image > img { width: 100%; height: min(740px, calc(100dvh - var(--desktop-header-height) - 96px)); max-height: none; object-fit: contain; }
   .detail-info { padding: 12px 0 0; min-width: 0; }
   .detail-info h1 { margin: 12px 0 20px; font-size: clamp(32px, 3vw, 46px); line-height: 1.2; letter-spacing: -.035em; }
   .detail-info .detail-price { display: block; margin-bottom: 24px; font-size: 24px; color: var(--accent); }
@@ -263,11 +263,16 @@
   .admin-product-page { max-width: 1200px; }
   .admin-product-detail { grid-template-columns: minmax(320px, 480px) minmax(0, 1fr); gap: 64px; margin-top: 36px; }
   .admin-product-detail > img { position: sticky; top: 24px; width: 100%; height: min(680px, calc(100dvh - 48px)); max-height: none; object-fit: contain; background: var(--card); border: 1px solid var(--line); }
+  .admin-product-gallery { position: sticky; top: 24px; padding: 20px; background: var(--card); border: 1px solid var(--line); }
   .admin-product-detail h1 { font-size: 38px; }
   .admin-product-detail dl { font-size: 15px; }
   .hero-image-admin .hero-upload-control { min-height: 180px; padding: 28px; }
   .whatsapp { right: 28px; bottom: 24px; padding: 14px 20px; font-size: 13px; box-shadow: 0 8px 24px #0003; }
   .cart-toast { right: 28px; bottom: 88px; max-width: 440px; font-size: 14px; }
+}
+
+@media (min-width: 1024px) and (max-height: 700px) {
+  .detail-image, .admin-product-gallery { position: static; }
 }
 
 @media (min-width: 1100px) {

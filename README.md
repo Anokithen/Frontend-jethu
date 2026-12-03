@@ -2,6 +2,16 @@
 
 Next.js 16 storefront and account dashboard for Jethu Fashion.
 
+## Product photo galleries
+
+In **Admin → Product catalogue → Add product / Edit**, the **Product photos** section accepts up to 10 JPEG, PNG or WebP files, each up to 8 MB. Select several files, preview/crop each one, and label the views (Front, Back, Left side, Right side, Detail, or a custom label). You can also add a photo URL. **Use as cover** moves a photo to the first position, which is used on catalogue cards and in the cart. Reorder or remove photos before saving the product.
+
+Uploads happen sequentially. If a batch fails, completed photos remain in the draft and **Retry remaining photo uploads** retries only unfinished photos. Saving is blocked while cropping, uploading, or waiting for a failed upload to be retried/discarded. Cancelling the product form aborts an active upload.
+
+The product page shows the saved photos together with labelled thumbnails, previous/next controls, keyboard arrows, mobile swiping, and **Enlarge photo**. Single-photo products remain supported. The admin product detail page uses the same gallery.
+
+Deploy the backend with migration `0008_product_images` before deploying this frontend. The API returns `images: [{ url, label }]` and keeps `image` equal to the first photo for compatibility. Apply pending backend migrations with `flask --app run.py db upgrade`; Railway's existing startup command already performs that step.
+
 ## GOD Button visibility
 
 The admin dashboard's **GOD Button** controls product prices, checkout, and delivery options/details together using the existing saved store setting. **OFF** hides the homepage delivery benefit, product delivery notice and accordion, delivery policy text, bag delivery charges, delivery/tracking footer links, and the content of delivery/tracking information pages opened directly. FAQ and terms pages keep their general information while omitting delivery copy. **ON** restores the delivery content.

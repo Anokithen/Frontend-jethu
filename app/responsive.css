@@ -78,6 +78,7 @@ button svg, a svg { flex-shrink: 0; }
 .size-options { flex-wrap: wrap; }
 .size-options button { min-width: 46px; min-height: 46px; padding: 8px; font-size: 14px; }
 .detail-layout { grid-template-columns: minmax(0,1.1fr) minmax(0,.9fr); gap: 4%; }
+.detail-image, .admin-product-gallery { min-width: 0; width: 100%; }
 .accordion { font-size: 15px; }
 .detail-info > p svg { display: inline-block; vertical-align: middle; margin-right: 6px; }
 .collection-toolbar { flex-wrap: wrap; gap: 12px; align-items: center; }
