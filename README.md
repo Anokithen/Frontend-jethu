@@ -2,6 +2,29 @@
 
 Next.js 16 storefront and account dashboard for Jethu Fashion.
 
+## Progressive web app
+
+The production site supports installation with a standalone window, branded regular/maskable icons, an Apple touch icon, and shortcuts to new arrivals, the bag, and wishlist. Supporting browsers show an **Install app** prompt; iPhone/iPad users see Share → Add to Home Screen instructions. Dismissing the prompt hides it for seven days. Installation requires HTTPS (localhost is suitable for testing), as described in [MDN’s installation guide](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable).
+
+Run `npm run build` followed by `npm start` to verify the PWA; service worker registration is intentionally disabled in development. `prebuild` generates `public/sw.js` from `pwa/sw.js` with a content hash of the application and offline assets. Always use the npm build command so the worker is generated. Changed source produces a new cache version automatically. An available update shows **Update now** on shopping pages and reloads only after the user selects it. Closing all app tabs also allows a waiting update to activate normally.
+
+The offline document and its assets are saved on the first successful service worker installation. When a full page navigation fails, it shows a searchable snapshot of the catalogue stored on the device, saved product details and the saved bag count. Already cached product images are reused where available; otherwise the brand icon appears. It does not depend on React, remote fonts, or the API. If client navigation fails offline, use **Browse saved catalogue** in the connection panel. Bag and wishlist state remain in existing local storage, and catalogue/settings/wishlist reads retry when the device reconnects. Account actions, wishlist syncing and checkout require a connection. Browser storage can be cleared or evicted by the device.
+
+The service worker caches up to 120 same-origin build assets and 60 optimized images per version. HTML, API responses, React Server Component payloads, authenticated requests, mutations, and cross-origin requests are not cached. Fresh server responses determine prices and account state. Old app-owned caches are removed after a replacement worker activates. This avoids storing account data or serving stale checkout pages; see [MDN’s caching guide](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Caching) for the underlying browser behavior.
+
+Storefront images use responsive Next.js optimization for Unsplash and Cloudinary, with lazy loading below the hero. Only the current and next slideshow images are initially mounted. Account/admin/checkout screens load on demand. Local catalogue storage is written only when it changes, and storage failures do not interrupt shopping. The brand introduction runs once per tab session and is skipped in standalone/reduced-motion mode.
+
+Validation:
+
+```bash
+npm test
+npm run typecheck
+npm run build
+npm start
+```
+
+If this execution environment blocks Turbopack’s subprocess ports, `npm run build -- --webpack` uses Next.js’s alternative production builder. On an HTTPS deployment or localhost, check the browser’s Application panel for the manifest and active worker. Visit the catalogue, add a piece to the bag, turn off the network, and reload a product/collection URL: the saved catalogue and bag count should remain available. Reconnect and retry the store, then verify install/launch on Android and iOS. To test updates, build changed source while the old app stays open, reopen the site in another tab, and select **Update now** when offered. Real-device installation and performance measurements still need browser/device verification.
+
 ## Homepage slideshow
 
 In **Admin dashboard → Everyday Edit homepage slideshow**, select **Add images** to upload multiple JPEG, PNG, or WebP files (up to 10 images, 8 MB each). Preview, remove, or move images earlier, then select **Publish homepage slideshow**. Failed uploads can be retried without uploading successful files again. Cancel discards drafts or restores the previous slideshow after a publish attempt.
