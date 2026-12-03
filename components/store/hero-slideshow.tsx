@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { useBrandIntroVisible } from "./brand-intro";
 import { DEFAULT_HERO_IMAGE_URL } from "./store-context";
@@ -20,12 +21,17 @@ export function HeroSlideshow({ images }: { images: string[] }) {
   const playing = !introVisible && !paused && pageVisible && inView && loaded.has(slides[index]);
 
   useEffect(() => {
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const motionChanged = () => setPaused(motion.matches);
+    motionChanged();
+    motion.addEventListener("change", motionChanged);
     const visibilityChanged = () => setPageVisible(!document.hidden);
     visibilityChanged();
     document.addEventListener("visibilitychange", visibilityChanged);
     const observer = new IntersectionObserver(entries => setInView(entries[0].isIntersecting), { threshold: 0.2 });
     if (regionRef.current) observer.observe(regionRef.current);
     return () => {
+      motion.removeEventListener("change", motionChanged);
       document.removeEventListener("visibilitychange", visibilityChanged);
       observer.disconnect();
     };
@@ -37,8 +43,8 @@ export function HeroSlideshow({ images }: { images: string[] }) {
 
   return (
     <div ref={regionRef} className={`hero-image ${styles.slideshow}`} role="region" aria-roledescription="carousel" aria-label="The Everyday Edit">
-      {slides.map((url, position) => (
-        <img key={url} className={`${styles.image} ${position === index ? styles.active : ""}`} src={url}
+      {slides.map((url, position) => (position === index || loaded.has(url) || (position === (index + 1) % slides.length && loaded.has(slides[index]))) && (
+        <Image fill sizes="(max-width: 700px) 100vw, 56vw" loading={position === index ? "eager" : "lazy"} fetchPriority={position === index ? "high" : "low"} key={url} className={`${styles.image} ${position === index ? styles.active : ""}`} src={url} unoptimized={!/^https:\/\/(images\.unsplash\.com|res\.cloudinary\.com)\//.test(url)}
           alt={`The Everyday Edit — image ${position + 1} of ${slides.length}`} aria-hidden={position !== index}
           ref={image => { if (image?.complete && image.naturalWidth) imageLoaded(url); }}
           onLoad={() => imageLoaded(url)}

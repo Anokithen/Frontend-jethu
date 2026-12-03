@@ -214,3 +214,6 @@ button svg, a svg { flex-shrink: 0; }
   .cart-toast { font-size: 14px; }
 }
 @media (hover: none) { .quick-add { transform: none; } .button:hover { transform: none; } }
+/* Keep installed app content clear of landscape notches and image dimensions responsive. */
+body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+.social-grid img { height: auto; }

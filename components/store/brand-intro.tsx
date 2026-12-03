@@ -13,7 +13,16 @@ export function BrandIntro({ children }: { children: ReactNode }) {
   const skipRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      try { sessionStorage.setItem("jf-intro-seen", "true"); } catch {}
+      return;
+    }
+    let seen = false;
+    try { seen = sessionStorage.getItem("jf-intro-seen") === "true"; } catch {}
+    if (seen || window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setVisible(false);
+      return;
+    }
 
     const content = contentRef.current;
     const previousOverflow = document.body.style.overflow;
