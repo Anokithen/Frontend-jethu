@@ -54,7 +54,7 @@ export function BrandIntro({ children }: { children: ReactNode }) {
           className={styles.intro}
           role="dialog"
           aria-modal="true"
-          aria-label="Welcome to Jethus Fashion"
+          aria-label="Welcome to Jethu Fashion"
           onAnimationEnd={(event) => {
             if (event.target === event.currentTarget) setVisible(false);
           }}
@@ -68,8 +68,8 @@ export function BrandIntro({ children }: { children: ReactNode }) {
               <path className={styles.letterStroke} d="M28 33H62M51 33V73C51 94 27 94 27 76M44 91H58M72 90V33H97M72 59H91M64 90H81" pathLength="1" />
               <path className={styles.spark} d="M60 0V10M55 5H65" />
             </svg>
-            <p className={styles.name} aria-label="Jethus">
-              {"JETHUS".split("").map((letter, index) => (
+            <p className={styles.name} aria-label="Jethu">
+              {"JETHU".split("").map((letter, index) => (
                 <span key={index} aria-hidden="true" style={{ "--letter-index": index } as CSSProperties}>
                   {letter}
                 </span>
