@@ -1,0 +1,201 @@
+.content {
+  display: contents;
+}
+
+.intro {
+  --intro-gold: #d0ae53;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: #f2ecdc;
+  animation: complete 3.1s step-end forwards;
+}
+
+.intro::before,
+.intro::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: 50.1%;
+  z-index: -2;
+  background-color: #0b0b0b;
+  background-image: repeating-linear-gradient(90deg, transparent 0 3px, #ffffff02 3px 4px);
+  animation: curtain-left 700ms cubic-bezier(.76, 0, .24, 1) 2.4s both;
+}
+
+.intro::before { left: 0; }
+.intro::after { right: 0; animation-name: curtain-right; }
+
+.frame {
+  position: absolute;
+  inset: clamp(16px, 3vw, 42px);
+  border: 1px solid #d0ae5326;
+  pointer-events: none;
+  animation: detail-in 900ms ease both, detail-out 350ms ease 2.15s forwards;
+}
+
+.thread {
+  position: absolute;
+  z-index: -1;
+  width: 150vmax;
+  height: 38vmin;
+  border: 1px solid #d0ae5326;
+  border-radius: 50%;
+  transform: rotate(-24deg);
+  box-shadow: 0 20px 100px #d0ae5308, inset 0 0 100px #d0ae5308;
+  animation: thread-in 1.8s cubic-bezier(.2, .7, .3, 1) both, detail-out 350ms ease 2.15s forwards;
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100% - 48px, 680px);
+  text-align: center;
+  animation: identity-out 450ms ease 2.15s forwards;
+}
+
+.eyebrow {
+  margin: 0 0 32px;
+  font-size: .625rem;
+  letter-spacing: .3em;
+  color: #b8a77c;
+  animation: detail-in 700ms ease 150ms both;
+}
+
+.monogram {
+  width: clamp(80px, 13vh, 112px);
+  height: auto;
+  margin-bottom: 24px;
+  overflow: visible;
+  stroke: var(--intro-gold);
+}
+
+.stitch {
+  stroke-width: .65;
+  stroke-dasharray: 1;
+  animation: draw 1.2s ease 100ms both;
+}
+
+.letterStroke {
+  stroke-width: 1.7;
+  stroke-linecap: square;
+  stroke-dasharray: 1;
+  animation: draw 1.1s ease 250ms both;
+}
+
+.spark { stroke-width: 1; animation: detail-in 600ms ease 950ms both; }
+
+.name {
+  display: flex;
+  margin: 0;
+  padding-left: .15em;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(3.25rem, 10vw, 7rem);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: .15em;
+}
+
+.name span {
+  display: inline-block;
+  background: linear-gradient(110deg, #aa843a 5%, #f8e7b3 40%, #d0ae53 65%, #f8e7b3 90%);
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: letter-in 850ms cubic-bezier(.16, 1, .3, 1) calc(400ms + var(--letter-index) * 85ms) both,
+    gold-light 1.5s ease 900ms both;
+}
+
+.fashion {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-top: 15px;
+  padding-left: .5em;
+  font-size: .875rem;
+  letter-spacing: .5em;
+  color: var(--intro-gold);
+  animation: detail-in 800ms ease 900ms both;
+}
+
+.fashion span { width: clamp(28px, 6vw, 65px); height: 1px; background: #d0ae5359; }
+
+.tagline {
+  margin: 28px 0 0;
+  font-size: .875rem;
+  color: #c7ba91;
+  animation: detail-in 700ms ease 1.1s both;
+}
+
+.tagline em { font-family: Georgia, "Times New Roman", serif; color: #f2ecdc; }
+
+.signature {
+  position: absolute;
+  bottom: max(64px, 9vh);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  font-size: .5625rem;
+  letter-spacing: .22em;
+  color: #b8a77c;
+  animation: detail-in 800ms ease 1s both, detail-out 350ms ease 2.15s forwards;
+}
+
+.signature span {
+  width: 72px;
+  height: 1px;
+  background: var(--intro-gold);
+  transform-origin: left;
+  animation: seam 1.4s ease 600ms both;
+}
+
+.skip {
+  position: absolute;
+  top: max(24px, 4vw);
+  right: max(24px, 4vw);
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #d0ae533b;
+  border-radius: 0;
+  background: #0b0b0b;
+  color: #c7ba91;
+  font-size: .75rem;
+  letter-spacing: .05em;
+  animation: detail-out 200ms ease 2.2s forwards;
+}
+
+.skip:hover { border-color: var(--intro-gold); color: #f2ecdc; }
+.skip:focus-visible { outline: 2px solid var(--intro-gold); outline-offset: 4px; }
+/* Keep the focus ring available without flashing it on automatic focus. */
+.skip:focus:not(:focus-visible) { outline: none; }
+
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes seam { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes detail-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes detail-out { to { opacity: 0; } }
+@keyframes letter-in { from { opacity: 0; transform: translateY(35px) rotate(5deg); } to { opacity: 1; transform: translateY(0) rotate(0); } }
+@keyframes gold-light { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes thread-in { from { opacity: 0; transform: rotate(-34deg) scale(.85); } to { opacity: 1; transform: rotate(-24deg) scale(1); } }
+@keyframes identity-out { to { opacity: 0; transform: translateY(-12px); } }
+@keyframes curtain-left { to { transform: translateX(-101%); } }
+@keyframes curtain-right { to { transform: translateX(101%); } }
+@keyframes complete { to { visibility: hidden; } }
+
+@media (max-height: 600px) {
+  .eyebrow { margin-bottom: 14px; }
+  .monogram { width: 60px; margin-bottom: 12px; }
+  .name { font-size: clamp(2.75rem, 9vw, 4rem); }
+  .tagline { margin-top: 16px; }
+  .signature { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro { animation-duration: 200ms; }
+  .intro::before, .intro::after, .intro * { animation: none; }
+}

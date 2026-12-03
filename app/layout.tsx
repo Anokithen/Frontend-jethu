@@ -5,6 +5,7 @@ import "./responsive.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { cn } from "@/lib/utils";
 import { StoreProvider } from "@/components/store/store-context";
+import { BrandIntro } from "@/components/store/brand-intro";
 
 export const metadata = {
   title: "Jethu Fashion | Wear Your Style. Own Your Story.",
@@ -33,7 +34,7 @@ export default function RootLayout({
       className={cn("antialiased", fontMono.variable, "font-sans", nunitoSans.variable, notoSansHeading.variable)}
     >
       <body>
-        <ThemeProvider><StoreProvider>{children}</StoreProvider></ThemeProvider>
+        <ThemeProvider><StoreProvider><BrandIntro>{children}</BrandIntro></StoreProvider></ThemeProvider>
       </body>
     </html>
   )
