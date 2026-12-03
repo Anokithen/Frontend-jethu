@@ -223,3 +223,7 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .admin-store-controls nav { display: flex; flex-wrap: wrap; gap: 12px; }
 .admin-store-controls nav .button { min-height: 44px; font-size: 14px; }
 @media (max-width: 500px) { .admin-store-controls nav { width: 100%; } .admin-store-controls nav .button { flex: 1; } }
+
+.collection-toolbar { flex-wrap: wrap; }
+.collection-toolbar .women-type-filter { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.collection-toolbar .women-type-filter select { flex: 1; width: auto; min-width: 0; font-size: 14px; min-height: 44px; }

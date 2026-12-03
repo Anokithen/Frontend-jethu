@@ -2,6 +2,14 @@
 
 Next.js 16 storefront and account dashboard for Jethu Fashion.
 
+## Women's clothing types
+
+The Women collection includes a **Clothing type** filter: Saree, Top, Salwar, Modern Dress, Frock, Skirt, Blouses, T-shirt and Jeans. **All clothing types** includes existing products without a classification. The type filter combines with price and sorting controls.
+
+In **Admin → Product catalogue → Add product / Edit**, choosing **Women** shows a required clothing type selector. Changing to another category clears the women's type. Saved types appear in the admin catalogue and product details. Edit existing women's products to assign their type; existing records are not automatically classified.
+
+Deploy the matching backend first and run `flask --app run.py db upgrade` to apply `0007_product_type`, then deploy the frontend. The API persists `productType` with each product and validates the nine choices. There is no new environment configuration.
+
 ## Progressive web app
 
 The production site supports installation with a standalone window, branded regular/maskable icons, an Apple touch icon, and shortcuts to new arrivals, the bag, and wishlist. Supporting browsers show an **Install app** prompt; iPhone/iPad users see Share → Add to Home Screen instructions. Dismissing the prompt hides it for seven days. Installation requires HTTPS (localhost is suitable for testing), as described in [MDN’s installation guide](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable).
