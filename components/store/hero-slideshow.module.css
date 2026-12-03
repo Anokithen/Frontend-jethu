@@ -1,4 +1,6 @@
-.slideshow { background: #15130e; isolation: isolate; }
+.slideshow { position: absolute; inset: 0; background: #15130e; isolation: isolate; }
+.slideshow .image { object-fit: cover; object-position: center 35%; }
+.slideshow > span { position: absolute; bottom: 20px; right: 24px; color: #090909; font-size: 12px; letter-spacing: .14em; text-shadow: 0 1px 5px #000; }
 .slideshow .image { position: absolute; inset: 0; opacity: 0; transition: opacity 250ms ease; }
 .slideshow .image.active { opacity: 1; }
 .controls { position: absolute; z-index: 2; top: 22px; left: 22px; right: 22px; display: flex; align-items: center; gap: 14px; }
@@ -12,5 +14,5 @@
 .pause { min-height: 44px; padding: 8px 12px; color: white; background: #0007; border: 1px solid #ffffff80; border-radius: 999px; font-size: 12px; }
 .slideButton:focus-visible, .pause:focus-visible { outline: 2px solid white; outline-offset: 4px; }
 @keyframes progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-@media (max-width: 700px) { .controls { top: 12px; left: 16px; right: 16px; gap: 10px; } .progress { gap: 5px; } }
+@media (max-width: 700px) { .controls { top: 12px; left: 16px; right: 16px; gap: 10px; } .progress { gap: 5px; } .slideshow > span { font-size: 8px; } }
 @media (prefers-reduced-motion: reduce) { .slideshow .image { transition: none; } }
