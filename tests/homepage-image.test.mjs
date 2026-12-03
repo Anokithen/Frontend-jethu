@@ -18,6 +18,7 @@ function api(fetch, expire = false) {
     window: { location: { origin: "https://shop.example.test" } },
     localStorage: { getItem: () => "admin-token" },
     AbortSignal: {
+      any: signals => AbortSignal.any(signals),
       timeout(ms) {
         timeouts.push(ms);
         const controller = new AbortController();
@@ -81,4 +82,55 @@ test("image uploads keep multipart encoding and allow 45 seconds", async () => {
   });
   assert.equal(await client.uploadProductImage(new File(["image"], "hero.png", { type: "image/png" })), imageUrl);
   assert.deepEqual(client.timeouts, [45000]);
+});
+
+test("Cancel aborts an active image upload", async () => {
+  let signal;
+  const client = api(async (_url, options) => {
+    signal = options.signal;
+    return new Promise((_resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    });
+  });
+  const controller = new AbortController();
+  const upload = client.uploadProductImage(new File(["image"], "hero.png", { type: "image/png" }), controller.signal);
+  controller.abort();
+  await assert.rejects(upload, { name: "AbortError" });
+  assert.equal(signal.aborted, true);
+});
+
+test("Cancel aborts the publish request and sends its operation ID to the backend", async () => {
+  const operationId = "6984838b-25c5-4c94-8eae-d7f270f304ac";
+  const calls = [];
+  const client = api(async (url, options) => {
+    calls.push(url);
+    assert.equal(JSON.parse(options.body).operation_id, operationId);
+    if (url.endsWith("/cancel")) {
+      assert.equal(options.method, "POST");
+      return Response.json({ cancelled: true, hero_image_url: null });
+    }
+    return new Promise((_resolve, reject) => {
+      options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true });
+    });
+  });
+  const controller = new AbortController();
+  const publish = client.saveStorefrontHeroImage(imageUrl, { operationId, signal: controller.signal });
+  controller.abort();
+  await assert.rejects(publish, { name: "AbortError" });
+  assert.equal(await client.cancelStorefrontHeroImage(operationId), null);
+  assert.equal(calls.length, 2);
+});
+
+test("cancellable requests still time out when the caller has not aborted", async () => {
+  const client = api(async (_url, options) => new Promise((_resolve, reject) => {
+    options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true });
+  }), true);
+  const controller = new AbortController();
+  await assert.rejects(client.saveStorefrontHeroImage(imageUrl, { signal: controller.signal }), /too long to respond/);
+  assert.equal(controller.signal.aborted, false);
+});
+
+test("failed cancellation is reported instead of claiming the image was restored", async () => {
+  const client = api(async () => Response.json({ error: "Cancellation unavailable" }, { status: 503 }));
+  await assert.rejects(client.cancelStorefrontHeroImage("6984838b-25c5-4c94-8eae-d7f270f304ac"), /Cancellation unavailable/);
 });

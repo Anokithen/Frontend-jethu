@@ -6,12 +6,13 @@ import { products as demoProducts, type Product } from "@/lib/catalog";
 import { getStorefrontSettings, getWishlist, listProducts, saveWishlist } from "@/lib/auth";
 
 type CartLine = { product: Product; size: string; quantity: number };
+export const DEFAULT_HERO_IMAGE_URL = "https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=1300&q=90";
 type StoreContextValue = { cart: CartLine[]; wishlist: string[]; catalog: Product[]; heroImageUrl: string; setHeroImageUrl: React.Dispatch<React.SetStateAction<string>>; pricesCheckoutEnabled: boolean; setPricesCheckoutEnabled: React.Dispatch<React.SetStateAction<boolean>>; addProduct: (product: Product) => void; updateProduct: (product: Product) => void; deleteProduct: (id: string) => void; add: (product: Product, size: string) => void; remove: (id: string, size?: string) => void; setQuantity: (id: string, size: string, quantity: number) => void; toggleWish: (id: string) => void };
 const StoreContext = createContext<StoreContextValue | null>(null);
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartLine[]>([]); const [wishlist, setWishlist] = useState<string[]>([]); const [catalog, setCatalog] = useState<Product[]>(demoProducts); const [ready, setReady] = useState(false);
   const pathname = usePathname();
-  const [heroImageUrl, updateHeroImageUrl] = useState("https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=1300&q=90");
+  const [heroImageUrl, updateHeroImageUrl] = useState(DEFAULT_HERO_IMAGE_URL);
   const [pricesCheckoutEnabled, updatePricesCheckoutEnabled] = useState(true);
   const settingsRevision = useRef(0);
   const setHeroImageUrl = useCallback<React.Dispatch<React.SetStateAction<string>>>(value => {
@@ -52,7 +53,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       getStorefrontSettings().then(settings => {
         // A delayed read must never undo a successful admin publish.
         if (!active || requestId !== latestRequest || revision !== settingsRevision.current) return;
-        if (settings.hero_image_url) updateHeroImageUrl(settings.hero_image_url);
+        updateHeroImageUrl(settings.hero_image_url || DEFAULT_HERO_IMAGE_URL);
         updatePricesCheckoutEnabled(settings.prices_checkout_enabled !== false);
       }).catch(() => {});
     };

@@ -39,7 +39,7 @@ button svg, a svg { flex-shrink: 0; }
 .account-admin-heading small, .account-activity p, .account-wishlist-item { font-size: 13px; }
 .account-admin-actions .button { min-height: 44px; font-size: 13px; }
 .hero-image-controls { grid-template-columns: minmax(0,240px) minmax(0,1fr); }
-.hero-image-admin > button { margin-top: 8px; }
+.hero-image-actions { margin-top: 8px; flex-wrap: wrap; }
 .hero-upload-specs, .hero-upload-filename, .admin-notice { font-size: 14px; }
 .site-header { position: sticky; top: 0; gap: 18px; padding-inline: 4%; }
 .main-nav { gap: clamp(10px,1.3vw,22px); }
@@ -177,7 +177,7 @@ button svg, a svg { flex-shrink: 0; }
   .interest-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .hero-image-controls { grid-template-columns: minmax(0,1fr); }
   .hero-image-controls .admin-preview { max-width: 100%; }
-  .hero-image-admin > button { width: 100%; }
+  .hero-image-actions .button { width: 100%; flex-basis: 100%; }
   .sales-chart-heading { gap: 12px; }
   .sales-area-chart { width: 100%; height: auto; aspect-ratio: 314/112; }
   .sales-chart-day { font-size: 10px; }

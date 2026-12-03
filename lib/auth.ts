@@ -37,12 +37,15 @@ async function request(path: string, options: RequestInit = {}, timeoutMs = 2000
   let response: Response;
   let payload;
   try {
-    response = await fetch(url, { ...options, headers, cache: "no-store", signal: options.signal ?? AbortSignal.timeout(timeoutMs) });
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
+    response = await fetch(url, { ...options, headers, cache: "no-store", signal });
     payload = await response.json().catch(error => {
       if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) throw error;
       return {};
     });
   } catch (error) {
+    if (options.signal?.aborted) throw error;
     if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
       throw new Error("The server took too long to respond. Please check your connection and try again.");
     }
@@ -105,10 +108,10 @@ export async function updateCatalogProduct(product: Product) {
 export async function deleteCatalogProduct(id: string) {
   await request("/products/" + encodeURIComponent(id), { method: "DELETE" });
 }
-export async function uploadProductImage(file: File) {
+export async function uploadProductImage(file: File, signal?: AbortSignal) {
   const form = new FormData();
   form.append("image", file);
-  const payload = await request("/products/upload-image", { method: "POST", body: form }, 45000);
+  const payload = await request("/products/upload-image", { method: "POST", body: form, signal }, 45000);
   if (typeof payload.image_url !== "string" || !payload.image_url.startsWith("https://res.cloudinary.com/")) {
     throw new Error("The upload did not return a valid Cloudinary image URL. Please try again.");
   }
@@ -125,14 +128,26 @@ export async function savePricesCheckoutEnabled(enabled: boolean) {
   });
   return result.prices_checkout_enabled as boolean;
 }
-export async function saveStorefrontHeroImage(imageUrl: string) {
+export async function saveStorefrontHeroImage(imageUrl: string, options: { operationId?: string; signal?: AbortSignal } = {}) {
   const result = await request("/admin/storefront-settings/hero-image", {
     method: "PUT",
-    body: JSON.stringify({ image_url: imageUrl }),
+    body: JSON.stringify({ image_url: imageUrl, operation_id: options.operationId }),
+    signal: options.signal,
   });
   if (typeof result.hero_image_url !== "string" || result.hero_image_url !== imageUrl) {
     throw new Error("The server did not confirm the homepage image. Please try publishing again.");
   }
   return result.hero_image_url;
+}
+export async function cancelStorefrontHeroImage(operationId: string, signal?: AbortSignal) {
+  const result = await request("/admin/storefront-settings/hero-image/cancel", {
+    method: "POST",
+    body: JSON.stringify({ operation_id: operationId }),
+    signal,
+  });
+  if (result.cancelled !== true || !(result.hero_image_url === null || typeof result.hero_image_url === "string")) {
+    throw new Error("The server did not confirm cancellation. Please try cancelling again.");
+  }
+  return result.hero_image_url as string | null;
 }
 export function signOut() { localStorage.removeItem("jf-access-token"); localStorage.removeItem("jf-customer"); if(typeof window!=="undefined") window.dispatchEvent(new Event("jf-session-change")); }
