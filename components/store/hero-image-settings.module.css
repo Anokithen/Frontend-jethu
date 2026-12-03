@@ -1,7 +1,12 @@
-.previews { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); gap: 18px; margin-block: 24px; }
-.imageCard { min-width: 0; }
+.previews { display: flex; overflow-x: auto; gap: 18px; margin-block: 16px 24px; padding: 4px 4px 16px; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--accent) var(--card); }
+.previews:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.imageCard { min-width: 0; flex: 0 0 min(260px, 82vw); scroll-snap-align: start; }
+.galleryToolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 20px; }
+.galleryToolbar p { margin: 0; font-size: 14px; }
+.galleryToolbar > div { display: flex; gap: 8px; flex-wrap: wrap; }
+.galleryToolbar button { min-height: 44px; padding: 10px 14px; background: transparent; border: 1px solid var(--line); font-size: 14px; }
 .imageCard > div:first-child { height: auto; max-height: none; aspect-ratio: 3/4; }
-.imageCard img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.imageCard img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain !important; opacity: 0; }
 .imageCard div[data-loaded="true"] img { opacity: 1; }
 .imageCaption, .imageActions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
 .imageCaption b { font-size: 14px; }

@@ -27,7 +27,15 @@ If this execution environment blocks Turbopack’s subprocess ports, `npm run bu
 
 ## Homepage slideshow
 
-In **Admin dashboard → Everyday Edit homepage slideshow**, select **Add images** to upload multiple JPEG, PNG, or WebP files (up to 10 images, 8 MB each). Preview, remove, or move images earlier, then select **Publish homepage slideshow**. Failed uploads can be retried without uploading successful files again. Cancel discards drafts or restores the previous slideshow after a publish attempt.
+In **Admin dashboard → Everyday Edit homepage slideshow**, select **Add images** to choose multiple JPEG, PNG, or WebP files (up to 10 images, 8 MB each). The preview editor lets you scroll through the image strip or use **Previous / Next**. Each image keeps its own crop settings. Choose original proportions, portrait, landscape, square or mobile portrait; zoom and drag, use the position sliders, or focus the crop and use arrow keys (Shift for larger steps). Desktop/mobile previews show approximate responsive framing. Select **Use images** to upload the prepared crops.
+
+The uploaded gallery scrolls horizontally with touch, the scrollbar, or **Previous images / Next images**. **View / crop** opens the full gallery and lets you re-crop existing photos. Remove images or move them earlier, then select **Publish homepage slideshow** to make the draft live. Failed uploads keep successful work and retry only the remaining crops. Cancel discards drafts or restores the previous slideshow after a publish attempt. While a replacement crop needs retrying, gallery ordering is locked so the retry updates the correct image.
+
+**Admin → Product catalogue → Add product / Edit** uses the same crop editor. Upload a local photo, or choose **View / crop current image** for the existing image URL. Save the product after the image upload completes. Failed product uploads can be retried or discarded; saving is blocked until the pending crop is resolved. The product currently supports one image per product.
+
+Crops are exported as optimized files (up to 2048 pixels on the longest edge, with no upscaling) and stored through the existing Cloudinary upload endpoint. The selected area persists for all visitors without a backend migration. Browsers that cannot export WebP use PNG. Images over 40 megapixels are rejected to limit memory use. Remote image hosts must permit cross-origin image editing; if a host blocks it, upload the original photo from the device. Crop editing does not replace the published image until the slideshow is published or the product saved. Source originals are not deleted, but a saved crop cannot restore pixels outside that crop; upload the original again to restore them.
+
+The **GOD Button** card includes **Back to home** and **My account** links for admin navigation.
 
 The homepage loops through the published images every 3 seconds, with rounded white progress bars over the image. Visitors can select an image or pause playback. Playback waits for the opening animation and image loading, and pauses when the carousel or browser tab is hidden. Deploy the matching backend update first; existing single-image settings remain supported and no database migration is required.
 

@@ -217,3 +217,9 @@ button svg, a svg { flex-shrink: 0; }
 /* Keep installed app content clear of landscape notches and image dimensions responsive. */
 body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 .social-grid img { height: auto; }
+
+.admin-store-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.admin-store-controls h2 { margin: 0; }
+.admin-store-controls nav { display: flex; flex-wrap: wrap; gap: 12px; }
+.admin-store-controls nav .button { min-height: 44px; font-size: 14px; }
+@media (max-width: 500px) { .admin-store-controls nav { width: 100%; } .admin-store-controls nav .button { flex: 1; } }
