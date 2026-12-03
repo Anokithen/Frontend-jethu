@@ -2,6 +2,12 @@
 
 Next.js 16 storefront and account dashboard for Jethu Fashion.
 
+## GOD Button visibility
+
+The admin dashboard's **GOD Button** controls product prices, checkout, and delivery options/details together using the existing saved store setting. **OFF** hides the homepage delivery benefit, product delivery notice and accordion, delivery policy text, bag delivery charges, delivery/tracking footer links, and the content of delivery/tracking information pages opened directly. FAQ and terms pages keep their general information while omitting delivery copy. **ON** restores the delivery content.
+
+Delivery content stays hidden until the store setting has loaded, including in the installed PWA. Changes use the existing storefront settings refresh on navigation, focus and reconnect. No backend migration or additional toggle is required.
+
 ## Women's clothing types
 
 The Women collection includes a **Clothing type** filter: Saree, Top, Salwar, Modern Dress, Frock, Skirt, Blouses, T-shirt and Jeans. **All clothing types** includes existing products without a classification. The type filter combines with price and sorting controls.

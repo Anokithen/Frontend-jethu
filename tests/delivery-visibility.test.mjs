@@ -1,0 +1,114 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import test from "node:test";
+import vm from "node:vm";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
+
+const require = createRequire(import.meta.url);
+let store;
+const link = ({ children, href, ...props }) => React.createElement("a", { href, ...props }, children);
+const mocks = {
+  "next/link": link,
+  "next/dynamic": () => () => null,
+  "next-themes": { useTheme: () => ({ resolvedTheme: "dark", setTheme() {} }) },
+  "./store-context": { useStore: () => store },
+  "./store-image": { StoreImage: ({ src, alt }) => React.createElement("img", { src, alt }) },
+  "./hero-slideshow": { HeroSlideshow: () => null },
+};
+function load(file, overrides = {}) {
+  const exports = {};
+  const source = ts.transpileModule(readFileSync(new URL(`../${file}`, import.meta.url), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+  }).outputText;
+  vm.runInNewContext(source, { exports, require: name => overrides[name] ?? mocks[name] ?? require(name) });
+  return exports;
+}
+const catalog = load("lib/catalog.ts");
+mocks["@/lib/catalog"] = catalog;
+const Storefront = load("components/store/storefront.tsx").default;
+const { InformationContent } = load("components/store/information-page.tsx");
+
+function mode(enabled, loaded = true) {
+  store = {
+    pricesCheckoutEnabled: enabled, deliveryDetailsEnabled: loaded && enabled,
+    cart: [{ product: catalog.products[0], quantity: 1, size: "S" }],
+    wishlist: [], catalog: catalog.products, heroImageUrls: [],
+    add() {}, remove() {}, setQuantity() {}, toggleWish() {},
+  };
+}
+const render = (Component, props = {}) => renderToStaticMarkup(React.createElement(Component, props));
+
+test("GOD Button off removes homepage delivery benefits and footer entry points", () => {
+  mode(false);
+  const html = render(Storefront);
+  for (const text of ["Delivery details", "Delivery Information", "Track Order", "/pages/delivery-information", "/pages/track-order"]) assert.ok(!html.includes(text), text);
+  assert.ok(html.includes("Customer support"));
+  assert.ok(html.includes("/pages/size-guide"));
+  mode(true);
+  const enabled = render(Storefront);
+  for (const text of ["Delivery details", "Delivery Information", "Track Order"]) assert.ok(enabled.includes(text), text);
+});
+
+test("product delivery notice, accordion, and policy text follow the same switch", () => {
+  mode(false);
+  const hidden = render(Storefront, { productSlug: "linen-shirt" });
+  for (const text of ["Delivery details available before order", "Delivery and Returns", "delivery policies"]) assert.ok(!hidden.includes(text), text);
+  assert.ok(hidden.includes("Fabric and Care"));
+  mode(true);
+  const shown = render(Storefront, { productSlug: "linen-shirt" });
+  for (const text of ["Delivery details available before order", "Delivery and Returns", "delivery policies"]) assert.ok(shown.includes(text), text);
+});
+
+test("bag delivery charges disappear and return with the GOD Button", () => {
+  mode(false);
+  assert.ok(!render(Storefront, { collection: "bag" }).includes("Calculated at checkout"));
+  mode(true);
+  assert.ok(render(Storefront, { collection: "bag" }).includes("Calculated at checkout"));
+});
+
+test("direct delivery and both tracking URLs do not expose disabled details", () => {
+  for (const slug of ["delivery-information", "track-order", "order-tracking"]) {
+    mode(false);
+    const hidden = render(InformationContent, { slug });
+    assert.ok(hidden.includes("INFORMATION CURRENTLY UNAVAILABLE"), slug);
+    assert.ok(!hidden.includes("Island-wide delivery"), slug);
+    assert.ok(!hidden.includes("delivery integrations"), slug);
+    mode(true);
+    const shown = render(InformationContent, { slug });
+    assert.ok(!shown.includes("INFORMATION CURRENTLY UNAVAILABLE"), slug);
+    assert.ok(shown.includes(slug === "delivery-information" ? "Island-wide delivery" : "delivery integrations"), slug);
+  }
+});
+
+test("FAQ and terms pages omit delivery text while retaining their other information", () => {
+  for (const slug of ["faqs", "terms-and-conditions"]) {
+    mode(false);
+    const hidden = render(InformationContent, { slug });
+    assert.ok(!hidden.toLowerCase().includes("delivery"), slug);
+    assert.ok(!hidden.includes("INFORMATION CURRENTLY UNAVAILABLE"), slug);
+    mode(true);
+    assert.ok(render(InformationContent, { slug }).includes("delivery"), slug);
+  }
+});
+
+test("delivery stays hidden until the saved setting has been read", () => {
+  mode(true, false);
+  assert.ok(!render(Storefront).includes("Delivery details"));
+  assert.ok(!render(Storefront, { productSlug: "linen-shirt" }).includes("Delivery and Returns"));
+  assert.ok(!render(Storefront, { collection: "bag" }).includes("Calculated at checkout"));
+  assert.ok(render(InformationContent, { slug: "delivery-information" }).includes("INFORMATION CURRENTLY UNAVAILABLE"));
+});
+
+test("the real store provider starts with delivery hidden before its settings request", () => {
+  const context = load("components/store/store-context.tsx", {
+    "next/navigation": { usePathname: () => "/" },
+    "@/lib/auth": {},
+  });
+  let snapshot;
+  function Probe() { snapshot = context.useStore(); return null; }
+  renderToStaticMarkup(React.createElement(context.StoreProvider, {}, React.createElement(Probe)));
+  assert.equal(snapshot.deliveryDetailsEnabled, false);
+});
