@@ -12,6 +12,13 @@ export function cropRect(width: number, height: number, settings: CropSettings):
   return { width: cropWidth, height: cropHeight, x: Math.max(0, width - cropWidth) * clamp(settings.x, 0, 100) / 100, y: Math.max(0, height - cropHeight) * clamp(settings.y, 0, 100) / 100 };
 }
 
+// Match object-fit: cover and object-position: center on the exported crop.
+// Work in source pixels so previews never require an asynchronous canvas export.
+export function displayCropRect(crop: CropRect, ratio: number): CropRect {
+  const visible = cropRect(crop.width, crop.height, initialCrop(ratio));
+  return { ...visible, x: crop.x + visible.x, y: crop.y + visible.y };
+}
+
 export function validateImageFiles(files: File[], available: number) {
   if (!files.length) throw new Error("Choose at least one image.");
   if (files.length > available) throw new Error(`You can add ${available} more image${available === 1 ? "" : "s"}.`);

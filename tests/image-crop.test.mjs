@@ -10,7 +10,33 @@ function cropApi(context = {}) {
   vm.runInNewContext(source, { exports, File, Blob, Error, ...context });
   return exports;
 }
-const { cropRect, initialCrop, validateImageFiles } = cropApi();
+const { cropRect, displayCropRect, initialCrop, validateImageFiles } = cropApi();
+
+test("website preview shows exactly the centered cover of the exported crop", () => {
+  const selected = cropRect(4000, 3000, { ratio: 16 / 9, zoom: 2, x: 100, y: 0 });
+  const visible = displayCropRect(selected, 1);
+  assert.equal(visible.width, selected.height);
+  assert.equal(visible.height, selected.height);
+  assert.equal(visible.x, selected.x + (selected.width - selected.height) / 2);
+  assert.equal(visible.y, selected.y);
+});
+
+test("product card preview and saved crop show the same source pixels", () => {
+  const selected = cropRect(3000, 4000, { ratio: 3 / 4, zoom: 2, x: 20, y: 80 });
+  const visible = displayCropRect(selected, 3 / 4);
+  for (const key of ["x", "y", "width", "height"]) assert.equal(visible[key], selected[key]);
+});
+
+test("responsive previews preserve proportions and stay inside the saved crop", () => {
+  for (const ratio of [.6, .75, 1, 1.4, 2.5]) {
+    const selected = cropRect(4000, 3000, { ratio: 1.4, zoom: 2.5, x: 80, y: 35 });
+    const visible = displayCropRect(selected, ratio);
+    assert.ok(Math.abs(visible.width / visible.height - ratio) < 1e-8);
+    assert.ok(visible.x >= selected.x && visible.y >= selected.y);
+    assert.ok(visible.x + visible.width <= selected.x + selected.width + 1e-8);
+    assert.ok(visible.y + visible.height <= selected.y + selected.height + 1e-8);
+  }
+});
 
 test("original crop preserves the whole image", () => {
   const crop = cropRect(1200, 1600, initialCrop());

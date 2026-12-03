@@ -1,0 +1,16 @@
+.stage { height: 420px; max-height: 55dvh; min-height: 240px; width: 100%; position: relative; overflow: hidden; border-radius: 6px; border: 1px solid var(--line); background: repeating-conic-gradient(#191919 0% 25%, #252525 0% 50%) 0/20px 20px; }
+.layout { position: absolute; left: 50%; top: 50%; transform-origin: center; }
+.frame { position: absolute; inset: 0; overflow: hidden; }
+.adjustable { touch-action: none; cursor: grab; user-select: none; outline: 2px solid var(--accent); outline-offset: -2px; }
+.adjustable:active { cursor: grabbing; }
+.adjustable:focus-visible { outline: 4px solid var(--accent); outline-offset: -4px; }
+.image { display: block; position: absolute; max-width: none !important; max-height: none !important; object-fit: fill !important; pointer-events: none; user-select: none; }
+.overlays { position: absolute; inset: 0; pointer-events: none; }
+.caption { position: absolute; bottom: 20px; right: 24px; color: #090909; letter-spacing: .14em; text-shadow: 0 1px 5px #000; }
+.guides { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to right, transparent calc(33.333% - .5px), #ffffff80 33.333%, transparent calc(33.333% + .5px), transparent calc(66.666% - .5px), #ffffff80 66.666%, transparent calc(66.666% + .5px)), linear-gradient(to bottom, transparent calc(33.333% - .5px), #ffffff80 33.333%, transparent calc(33.333% + .5px), transparent calc(66.666% - .5px), #ffffff80 66.666%, transparent calc(66.666% + .5px)); box-shadow: inset 0 0 0 2px white; }
+.product { background: var(--paper); }
+.productMeta { padding: 12px; display: grid; gap: 6px; }
+.productMeta b { font-size: 16px; }
+.productMeta span { color: var(--muted); font-size: 12px; }
+.loading { padding: 20px; color: var(--ink); font-size: 16px; }
+@media (max-width: 700px) { .stage { height: 360px; max-height: 48dvh; } }

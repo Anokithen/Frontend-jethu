@@ -1,47 +1,44 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { clamp, cropRect, exportCrop, initialCrop, loadCropImage, type CropSettings, type CropRect } from "@/lib/image-crop";
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { clamp, cropRect, exportCrop, initialCrop, loadCropImage, type CropSettings } from "@/lib/image-crop";
+import { ImagePlacementPreview } from "./image-placement-preview";
 import styles from "./image-editor.module.css";
 
 export type EditorImage = { name: string; file?: File; url?: string };
 export type EditedImage = { index: number; file: File };
 type Props = { images: EditorImage[]; initialIndex?: number; includeAll?: boolean; target: "homepage" | "product"; onSave: (images: EditedImage[]) => void; onClose: () => void };
-const presets = [{ label: "Original proportions", ratio: null }, { label: "Portrait · 3:4", ratio: 3 / 4 }, { label: "Landscape · 16:9", ratio: 16 / 9 }, { label: "Square · 1:1", ratio: 1 }, { label: "Mobile portrait · 4:5", ratio: 4 / 5 }];
-
-function imageStyle(image: HTMLImageElement, crop: CropRect): CSSProperties {
-  return { width: `${image.naturalWidth / crop.width * 100}%`, height: `${image.naturalHeight / crop.height * 100}%`, left: `${-crop.x / crop.width * 100}%`, top: `${-crop.y / crop.height * 100}%` };
-}
-
-function DisplayPreview({ image, crop, ratio, label }: { image: HTMLImageElement; crop: CropRect; ratio: number; label: string }) {
-  const selectedRatio = crop.width / crop.height;
-  const width = Math.max(1, selectedRatio / ratio) * 100;
-  const height = Math.max(1, ratio / selectedRatio) * 100;
-  return <figure className={styles.sample}><div style={{ aspectRatio: ratio }}><div style={{ position: "absolute", width: `${width}%`, height: `${height}%`, left: `${(100 - width) / 2}%`, top: `${(100 - height) / 2}%`, overflow: "hidden" }}><img src={image.src} alt={label} className={styles.cropImage} style={imageStyle(image, crop)} /></div></div><figcaption>{label}</figcaption></figure>;
-}
+const views = [{ label: "Desktop", width: 1440 }, { label: "Tablet", width: 900 }, { label: "Mobile", width: 390 }];
 
 export function ImageEditor({ images, initialIndex = 0, includeAll = false, target, onSave, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const [sources, setSources] = useState<string[]>([]);
   const [index, setIndex] = useState(initialIndex);
   const [settings, setSettings] = useState<Record<number, CropSettings>>({});
   const [loaded, setLoaded] = useState<{ src: string; image: HTMLImageElement } | null>(null);
-  const [stage, setStage] = useState({ width: 600, height: 420 });
+  const [viewports, setViewports] = useState<Record<number, number>>({});
+  const [guides, setGuides] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [retry, setRetry] = useState(0);
   const drag = useRef<{ id: number; x: number; y: number; position: CropSettings } | null>(null);
   const active = useRef(true);
-  const initial = initialCrop(includeAll && target === "product" ? 3 / 4 : null);
+  const initial = initialCrop(target === "product" ? 3 / 4 : null);
   const current = settings[index] ?? initial;
   const src = sources[index];
   const image = loaded && loaded.src === src ? loaded.image : null;
   const crop = image ? cropRect(image.naturalWidth, image.naturalHeight, current) : null;
-  const ratio = crop ? crop.width / crop.height : 1;
-  const frameWidth = Math.max(1, Math.min(stage.width - 4, (stage.height - 4) * ratio));
-  const frameHeight = frameWidth / ratio;
+  const viewportWidth = viewports[index] ?? 1440;
+  const frameReady = Boolean(settings[index]);
+  const viewLabel = views.find(view => view.width === viewportWidth)?.label ?? "Custom screen";
+  const frameRatioChanged = useCallback((ratio: number) => {
+    setSettings(previous => {
+      const selected = previous[index];
+      if (selected?.ratio && Math.abs(selected.ratio - ratio) < .000001) return previous;
+      return { ...previous, [index]: { ...(selected ?? initialCrop()), ratio } };
+    });
+  }, [index]);
 
   useEffect(() => {
     active.current = true;
@@ -73,14 +70,6 @@ export function ImageEditor({ images, initialIndex = 0, includeAll = false, targ
   }, [src, retry]);
 
   useEffect(() => {
-    const region = stageRef.current;
-    if (!region) return;
-    const observer = new ResizeObserver(entries => { const rect = entries[0].contentRect; setStage({ width: rect.width, height: rect.height }); });
-    observer.observe(region);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
     stripRef.current?.querySelector<HTMLButtonElement>(`button[data-index="${index}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
     drag.current = null;
   }, [index, sources]);
@@ -89,12 +78,13 @@ export function ImageEditor({ images, initialIndex = 0, includeAll = false, targ
   function close() { active.current = false; onClose(); }
   function move(event: PointerEvent<HTMLDivElement>) {
     if (!drag.current || !crop || !image || drag.current.id !== event.pointerId) return;
-    const overflowX = frameWidth * (image.naturalWidth / crop.width - 1);
-    const overflowY = frameHeight * (image.naturalHeight / crop.height - 1);
+    const frame = event.currentTarget.getBoundingClientRect();
+    const overflowX = frame.width * (image.naturalWidth / crop.width - 1);
+    const overflowY = frame.height * (image.naturalHeight / crop.height - 1);
     update({ x: overflowX > 0 ? clamp(drag.current.position.x - (event.clientX - drag.current.x) / overflowX * 100, 0, 100) : 50, y: overflowY > 0 ? clamp(drag.current.position.y - (event.clientY - drag.current.y) / overflowY * 100, 0, 100) : 50 });
   }
   async function save() {
-    if (!image || saving) return;
+    if (!image || saving || !frameReady) return;
     setSaving(true);
     setError("");
     try {
@@ -113,23 +103,57 @@ export function ImageEditor({ images, initialIndex = 0, includeAll = false, targ
   }
 
   return <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="image-editor-title" aria-describedby="image-editor-help" onCancel={event => { event.preventDefault(); close(); }}>
-    <div className={styles.header}><div><h2 id="image-editor-title">Preview & crop {target === "homepage" ? "homepage images" : "product image"}</h2><p id="image-editor-help">Drag the image or use the sliders to choose the area visitors will see.</p></div><button type="button" onClick={close} aria-label="Close image editor">Close</button></div>
+    <div className={styles.header}><div><h2 id="image-editor-title">Preview & crop {target === "homepage" ? "homepage images" : "product image"}</h2><p id="image-editor-help">See your image in its website placement. Drag or zoom to adjust what visitors will see.</p></div><button type="button" onClick={close} aria-label="Close image editor">Close</button></div>
     <div className={styles.body}>
       <div className={styles.gallery} aria-label="Image gallery"><button type="button" disabled={saving || index === 0} onClick={() => setIndex(index - 1)}>Previous</button><div ref={stripRef} className={styles.strip} role="group" aria-label="Scroll through selected images">{sources.map((url, position) => <button type="button" key={position} data-index={position} disabled={saving} aria-current={index === position ? "true" : undefined} aria-label={`Edit image ${position + 1}: ${images[position].name}`} onClick={() => setIndex(position)}><img src={url} crossOrigin="anonymous" alt="" loading="lazy" />Image {position + 1}{settings[position] && <span> · edited</span>}</button>)}</div><button type="button" disabled={saving || index === images.length - 1} onClick={() => setIndex(index + 1)}>Next</button></div>
-      <p className={styles.help}>Image {index + 1} of {images.length} · {images[index]?.name}. Choose a crop shape or zoom in to reposition.</p>
+      <p className={styles.help}>Image {index + 1} of {images.length} · {images[index]?.name}</p>
+      {target === "homepage" && <div className={styles.viewSelector} role="group" aria-label="Choose website preview size">
+        {views.map(view => <button type="button" key={view.width} aria-pressed={viewportWidth === view.width} disabled={saving} onClick={() => setViewports(previous => ({ ...previous, [index]: view.width }))}>{view.label}</button>)}
+      </div>}
       <div className={styles.workspace}>
-        <div><div ref={stageRef} className={styles.stage}>{image && crop ? <div className={styles.viewport} style={{ width: frameWidth, height: frameHeight }} role="group" tabIndex={0} aria-label="Crop preview. Drag or use arrow keys to position the image." onKeyDown={event => { if (saving || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return; event.preventDefault(); const step = event.shiftKey ? 10 : 2; update({ x: clamp(current.x + (event.key === "ArrowRight" ? step : event.key === "ArrowLeft" ? -step : 0), 0, 100), y: clamp(current.y + (event.key === "ArrowDown" ? step : event.key === "ArrowUp" ? -step : 0), 0, 100) }); }} onPointerDown={event => { if (saving || !event.isPrimary || event.button !== 0) return; event.currentTarget.setPointerCapture(event.pointerId); drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, position: current }; }} onPointerMove={move} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}><img src={image.src} alt="Selected crop" draggable={false} className={styles.cropImage} style={imageStyle(image, crop)} /><div className={styles.grid} /></div> : <p className={styles.empty}>{error ? "Preview unavailable" : "Loading image…"}</p>}</div><p className={styles.help}>Only the area inside the frame is saved. Each image keeps its own crop while you browse.</p></div>
+        <div>
+          <h3 className={styles.previewTitle}>{target === "homepage" ? `Homepage · ${viewLabel} · ${viewportWidth}px screen` : "Product collection · Product card"}</h3>
+          <ImagePlacementPreview key={index} target={target} viewportWidth={viewportWidth} image={image} crop={crop} guides={guides} slideCount={images.length} slideIndex={index} onFrameRatioChange={frameRatioChanged} frameProps={{
+            role: "group", tabIndex: 0, "aria-label": "Adjust image in website preview. Drag or use arrow keys to position the image.",
+            onKeyDown: event => {
+              if (saving || !image || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+              event.preventDefault();
+              const step = event.shiftKey ? 10 : 2;
+              update({ x: clamp(current.x + (event.key === "ArrowRight" ? step : event.key === "ArrowLeft" ? -step : 0), 0, 100), y: clamp(current.y + (event.key === "ArrowDown" ? step : event.key === "ArrowUp" ? -step : 0), 0, 100) });
+            },
+            onPointerDown: event => {
+              if (saving || !image || !event.isPrimary || event.button !== 0) return;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, position: current };
+            },
+            onPointerMove: move,
+            onPointerUp: () => { drag.current = null; },
+            onPointerCancel: () => { drag.current = null; },
+            onLostPointerCapture: () => { drag.current = null; },
+          }}/>
+          <p className={styles.help}>Drag the image inside its highlighted website frame. Zoom in to move it further. The image keeps its proportions.</p>
+        </div>
         <div className={styles.controls}>
-          <label>Crop shape<select value={current.ratio ?? "original"} disabled={saving || !image} onChange={event => update({ ratio: event.target.value === "original" ? null : Number(event.target.value), zoom: 1, x: 50, y: 50 })}>{presets.map(preset => <option key={preset.label} value={preset.ratio ?? "original"}>{preset.label}</option>)}</select></label>
-          <label>Zoom · {current.zoom.toFixed(2)}×<input type="range" min="1" max="4" step="0.01" value={current.zoom} disabled={saving || !image} onChange={event => update({ zoom: Number(event.target.value) })}/></label>
-          <label>Horizontal position<input type="range" min="0" max="100" value={current.x} disabled={saving || !image} onChange={event => update({ x: Number(event.target.value) })}/></label>
-          <label>Vertical position<input type="range" min="0" max="100" value={current.y} disabled={saving || !image} onChange={event => update({ y: Number(event.target.value) })}/></label>
-          <button type="button" disabled={saving || !image} onClick={() => setSettings(old => ({ ...old, [index]: initialCrop(initial.ratio) }))}>Reset crop</button>
+          {target === "homepage" && <label>Screen width · {viewportWidth}px<input type="range" min="320" max="1920" step="1" value={viewportWidth} disabled={saving} onChange={event => setViewports(previous => ({ ...previous, [index]: Number(event.target.value) }))}/></label>}
+          <label>Zoom · {current.zoom.toFixed(2)}×<input type="range" min="1" max="4" step="0.01" value={current.zoom} disabled={saving || !image || !frameReady} onChange={event => update({ zoom: Number(event.target.value) })}/></label>
+          <label>Horizontal position<input type="range" min="0" max="100" value={current.x} disabled={saving || !image || !crop || image.naturalWidth - crop.width < .01} onChange={event => update({ x: Number(event.target.value) })}/></label>
+          <label>Vertical position<input type="range" min="0" max="100" value={current.y} disabled={saving || !image || !crop || image.naturalHeight - crop.height < .01} onChange={event => update({ y: Number(event.target.value) })}/></label>
+          <label className={styles.guideToggle}><input type="checkbox" checked={guides} onChange={event => setGuides(event.target.checked)}/>Show composition guides</label>
+          <button type="button" disabled={saving || !image} onClick={() => update({ x: 50, y: 50 })}>Center image</button>
+          <button type="button" disabled={saving || !image} onClick={() => update({ zoom: 1, x: 50, y: 50 })}>Reset crop</button>
         </div>
       </div>
-      {image && crop && <div className={styles.samples}>{target === "homepage" ? <><DisplayPreview image={image} crop={crop} ratio={16 / 9} label="Desktop preview (approximate)"/><DisplayPreview image={image} crop={crop} ratio={4 / 5} label="Mobile preview (approximate)"/></> : <DisplayPreview image={image} crop={crop} ratio={3 / 4} label="Product card preview"/>}<p className={styles.help}>Images fill the website’s responsive frames. Keep the main subject inside both previews.</p></div>}
+      {target === "homepage" && image && crop && <section className={styles.otherViews} aria-label="Same crop on other screens">
+        <h3>The same image on other screens</h3>
+        <p className={styles.help}>One cropped image is used on every screen. These previews update as you adjust it. Select a view to fit and adjust the crop for that screen, then check the others before saving.</p>
+        <div className={styles.samples}>{views.map(view => <figure key={view.width} className={styles.sample}>
+          <ImagePlacementPreview target="homepage" viewportWidth={view.width} image={image} crop={crop} slideCount={images.length} slideIndex={index}/>
+          <figcaption>{view.label} · {view.width}px</figcaption>
+          <button type="button" disabled={saving || viewportWidth === view.width} onClick={() => setViewports(previous => ({ ...previous, [index]: view.width }))}>Adjust {view.label.toLowerCase()} view</button>
+        </figure>)}</div>
+      </section>}
       {error && <div className={styles.error} role="alert">{error} {!image && <button type="button" onClick={() => setRetry(value => value + 1)}>Retry image</button>}</div>}
     </div>
-    <div className={styles.footer}><p>{saving ? "Preparing your images…" : "Changes stay in your draft until you publish the slideshow or save the product."}</p><div className={styles.buttons}><button type="button" onClick={close}>Cancel</button><button type="button" className={styles.primary} disabled={saving || !image || sources.length !== images.length} onClick={() => void save()}>{saving ? "Preparing…" : includeAll ? `Use ${images.length} image${images.length === 1 ? "" : "s"}` : "Use crop changes"}</button></div></div>
+    <div className={styles.footer}><p>{saving ? "Preparing your images…" : "Changes stay in your draft until you publish the slideshow or save the product."}</p><div className={styles.buttons}><button type="button" onClick={close}>Cancel</button><button type="button" className={styles.primary} disabled={saving || !image || !frameReady || sources.length !== images.length} onClick={() => void save()}>{saving ? "Preparing…" : includeAll ? `Use ${images.length} image${images.length === 1 ? "" : "s"}` : "Use crop changes"}</button></div></div>
   </dialog>;
 }
