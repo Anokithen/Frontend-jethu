@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
-import { clamp, cropRect, exportCrop, initialCrop, loadCropImage, type CropSettings } from "@/lib/image-crop";
+import { clamp, cropBackground, cropRect, exportCrop, fitCropZoom, initialCrop, loadCropImage, MIN_CROP_ZOOM, MAX_CROP_ZOOM, type CropSettings } from "@/lib/image-crop";
 import { ImagePlacementPreview } from "./image-placement-preview";
 import styles from "./image-editor.module.css";
 
@@ -29,16 +29,20 @@ export function ImageEditor({ images, initialIndex = 0, includeAll = false, targ
   const src = sources[index];
   const image = loaded && loaded.src === src ? loaded.image : null;
   const crop = image ? cropRect(image.naturalWidth, image.naturalHeight, current) : null;
+  const fitZoom = image ? fitCropZoom(image.naturalWidth, image.naturalHeight, current.ratio) : 1;
+  const minimumZoom = Math.min(MIN_CROP_ZOOM, fitZoom);
   const viewportWidth = viewports[index] ?? 1440;
   const frameReady = Boolean(settings[index]);
   const viewLabel = views.find(view => view.width === viewportWidth)?.label ?? "Custom screen";
   const frameRatioChanged = useCallback((ratio: number) => {
     setSettings(previous => {
       const selected = previous[index];
-      if (selected?.ratio && Math.abs(selected.ratio - ratio) < .000001) return previous;
-      return { ...previous, [index]: { ...(selected ?? initialCrop()), ratio } };
+      const minimum = image ? Math.min(MIN_CROP_ZOOM, fitCropZoom(image.naturalWidth, image.naturalHeight, ratio)) : MIN_CROP_ZOOM;
+      const zoom = clamp(selected?.zoom ?? 1, minimum, MAX_CROP_ZOOM);
+      if (selected?.ratio && Math.abs(selected.ratio - ratio) < .000001 && selected.zoom === zoom) return previous;
+      return { ...previous, [index]: { ...(selected ?? initialCrop()), ratio, zoom } };
     });
-  }, [index]);
+  }, [index, image]);
 
   useEffect(() => {
     active.current = true;
@@ -77,11 +81,11 @@ export function ImageEditor({ images, initialIndex = 0, includeAll = false, targ
   function update(value: Partial<CropSettings>) { setSettings(old => ({ ...old, [index]: { ...current, ...value } })); }
   function close() { active.current = false; onClose(); }
   function move(event: PointerEvent<HTMLDivElement>) {
-    if (!drag.current || !crop || !image || drag.current.id !== event.pointerId) return;
+    if (saving || !drag.current || !crop || !image || drag.current.id !== event.pointerId) return;
     const frame = event.currentTarget.getBoundingClientRect();
     const overflowX = frame.width * (image.naturalWidth / crop.width - 1);
     const overflowY = frame.height * (image.naturalHeight / crop.height - 1);
-    update({ x: overflowX > 0 ? clamp(drag.current.position.x - (event.clientX - drag.current.x) / overflowX * 100, 0, 100) : 50, y: overflowY > 0 ? clamp(drag.current.position.y - (event.clientY - drag.current.y) / overflowY * 100, 0, 100) : 50 });
+    update({ x: Math.abs(overflowX) > .01 ? clamp(drag.current.position.x - (event.clientX - drag.current.x) / overflowX * 100, 0, 100) : 50, y: Math.abs(overflowY) > .01 ? clamp(drag.current.position.y - (event.clientY - drag.current.y) / overflowY * 100, 0, 100) : 50 });
   }
   async function save() {
     if (!image || saving || !frameReady) return;
@@ -113,7 +117,7 @@ export function ImageEditor({ images, initialIndex = 0, includeAll = false, targ
       <div className={styles.workspace}>
         <div>
           <h3 className={styles.previewTitle}>{target === "homepage" ? `Homepage · ${viewLabel} · ${viewportWidth}px screen` : "Product collection · Product card"}</h3>
-          <ImagePlacementPreview key={index} target={target} viewportWidth={viewportWidth} image={image} crop={crop} guides={guides} slideCount={images.length} slideIndex={index} onFrameRatioChange={frameRatioChanged} frameProps={{
+          <ImagePlacementPreview key={index} target={target} viewportWidth={viewportWidth} image={image} crop={crop} background={cropBackground(current)} guides={guides} slideCount={images.length} slideIndex={index} onFrameRatioChange={frameRatioChanged} frameProps={{
             role: "group", tabIndex: 0, "aria-label": "Adjust image in website preview. Drag or use arrow keys to position the image.",
             onKeyDown: event => {
               if (saving || !image || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
@@ -131,13 +135,19 @@ export function ImageEditor({ images, initialIndex = 0, includeAll = false, targ
             onPointerCancel: () => { drag.current = null; },
             onLostPointerCapture: () => { drag.current = null; },
           }}/>
-          <p className={styles.help}>Drag the image inside its highlighted website frame. Zoom in to move it further. The image keeps its proportions.</p>
+          <p className={styles.help}>Drag to position the image. Zoom out or choose Fit whole image to show more of the photo. Any space around it is saved using the background colour.</p>
         </div>
         <div className={styles.controls}>
           {target === "homepage" && <label>Screen width · {viewportWidth}px<input type="range" min="320" max="1920" step="1" value={viewportWidth} disabled={saving} onChange={event => setViewports(previous => ({ ...previous, [index]: Number(event.target.value) }))}/></label>}
-          <label>Zoom · {current.zoom.toFixed(2)}×<input type="range" min="1" max="4" step="0.01" value={current.zoom} disabled={saving || !image || !frameReady} onChange={event => update({ zoom: Number(event.target.value) })}/></label>
-          <label>Horizontal position<input type="range" min="0" max="100" value={current.x} disabled={saving || !image || !crop || image.naturalWidth - crop.width < .01} onChange={event => update({ x: Number(event.target.value) })}/></label>
-          <label>Vertical position<input type="range" min="0" max="100" value={current.y} disabled={saving || !image || !crop || image.naturalHeight - crop.height < .01} onChange={event => update({ y: Number(event.target.value) })}/></label>
+          <label>Zoom · {current.zoom.toFixed(2)}×<input aria-label="Image zoom" type="range" min={minimumZoom} max="4" step="any" value={current.zoom} disabled={saving || !image || !frameReady} onChange={event => update({ zoom: clamp(Number(event.target.value), minimumZoom, MAX_CROP_ZOOM) })}/></label>
+          <div className={styles.zoomButtons} role="group" aria-label="Image zoom controls">
+            <button type="button" disabled={saving || !image || !frameReady || current.zoom <= minimumZoom} onClick={() => update({ zoom: clamp(Math.round((current.zoom - .1) * 100) / 100, minimumZoom, MAX_CROP_ZOOM) })}>Zoom out −</button>
+            <button type="button" disabled={saving || !image || !frameReady || current.zoom >= MAX_CROP_ZOOM} onClick={() => update({ zoom: clamp(Math.round((current.zoom + .1) * 100) / 100, minimumZoom, MAX_CROP_ZOOM) })}>Zoom in +</button>
+          </div>
+          <button type="button" disabled={saving || !image || !frameReady} onClick={() => update({ zoom: fitZoom, x: 50, y: 50 })}>Fit whole image</button>
+          <label>Horizontal position<input type="range" min="0" max="100" value={current.x} disabled={saving || !image || !crop || Math.abs(image.naturalWidth - crop.width) < .01} onChange={event => update({ x: Number(event.target.value) })}/></label>
+          <label>Vertical position<input type="range" min="0" max="100" value={current.y} disabled={saving || !image || !crop || Math.abs(image.naturalHeight - crop.height) < .01} onChange={event => update({ y: Number(event.target.value) })}/></label>
+          <label>Background colour<input aria-label="Crop background colour" type="color" value={cropBackground(current)} disabled={saving || !image} onChange={event => update({ background: event.target.value })}/></label>
           <label className={styles.guideToggle}><input type="checkbox" checked={guides} onChange={event => setGuides(event.target.checked)}/>Show composition guides</label>
           <button type="button" disabled={saving || !image} onClick={() => update({ x: 50, y: 50 })}>Center image</button>
           <button type="button" disabled={saving || !image} onClick={() => update({ zoom: 1, x: 50, y: 50 })}>Reset crop</button>
@@ -147,7 +157,7 @@ export function ImageEditor({ images, initialIndex = 0, includeAll = false, targ
         <h3>The same image on other screens</h3>
         <p className={styles.help}>One cropped image is used on every screen. These previews update as you adjust it. Select a view to fit and adjust the crop for that screen, then check the others before saving.</p>
         <div className={styles.samples}>{views.map(view => <figure key={view.width} className={styles.sample}>
-          <ImagePlacementPreview target="homepage" viewportWidth={view.width} image={image} crop={crop} slideCount={images.length} slideIndex={index}/>
+          <ImagePlacementPreview target="homepage" viewportWidth={view.width} image={image} crop={crop} background={cropBackground(current)} slideCount={images.length} slideIndex={index}/>
           <figcaption>{view.label} · {view.width}px</figcaption>
           <button type="button" disabled={saving || viewportWidth === view.width} onClick={() => setViewports(previous => ({ ...previous, [index]: view.width }))}>Adjust {view.label.toLowerCase()} view</button>
         </figure>)}</div>

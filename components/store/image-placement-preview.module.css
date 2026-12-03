@@ -12,5 +12,5 @@
 .productMeta { padding: 12px; display: grid; gap: 6px; }
 .productMeta b { font-size: 16px; }
 .productMeta span { color: var(--muted); font-size: 12px; }
-.loading { padding: 20px; color: var(--ink); font-size: 16px; }
+.frame .loading { width: fit-content; margin: 16px; padding: 12px; background: #ffffffed; color: #24231f; font-size: 16px; border-radius: 4px; }
 @media (max-width: 700px) { .stage { height: 360px; max-height: 48dvh; } }

@@ -19,14 +19,15 @@ function load(file, dependencies = {}, globals = {}) {
 
 // Exercise the editor's event handlers and asynchronous image loading without a
 // browser or additional test dependencies. The preview reports its measured frame.
-function editorHarness(target) {
+function editorHarness(target, dimensions = { naturalWidth: 4000, naturalHeight: 3000 }) {
   const hooks = [];
   let cursor = 0;
   let effects = [];
   let tree;
   let exported;
+  let exportedSettings;
   let saved;
-  const image = { src: "https://res.cloudinary.com/test/photo.webp", naturalWidth: 4000, naturalHeight: 3000 };
+  const image = { src: "https://res.cloudinary.com/test/photo.webp", ...dimensions };
   const react = {
     useRef(value) { return hooks[cursor++] ??= { current: value }; },
     useState(initial) {
@@ -52,6 +53,7 @@ function editorHarness(target) {
       loadCropImage: async () => image,
       exportCrop: async (source, settings) => {
         exported = cropApi.cropRect(source.naturalWidth, source.naturalHeight, settings);
+        exportedSettings = settings;
         return new File(["cropped pixels"], "photo-crop.webp", { type: "image/webp" });
       },
     },
@@ -74,6 +76,7 @@ function editorHarness(target) {
     find: predicate => nodes(tree).find(predicate),
     previews: () => nodes(tree).filter(node => node.type === preview.ImagePlacementPreview),
     exported: () => exported,
+    exportedSettings: () => exportedSettings,
     saved: () => saved,
   };
 }
@@ -123,6 +126,74 @@ test("desktop and mobile placement changes keep zoom and share the saved crop ac
   editor.find(node => node.type === "button" && node.props.children === "Use 1 image").props.onClick();
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(editor.exported(), selected);
+});
+
+for (const target of ["product", "homepage"]) {
+  test(`${target} zoom-out and Fit whole image keep the padded preview and saved crop consistent`, async () => {
+    const editor = editorHarness(target);
+    await editor.ready();
+    editor.previews()[0].props.onFrameRatioChange(3 / 4);
+    editor.render();
+    editor.find(node => node.type === "button" && node.props.children === "Zoom out −").props.onClick();
+    editor.render();
+    const zoom = editor.find(node => node.type === "input" && node.props["aria-label"] === "Image zoom");
+    assert.equal(zoom.props.value, .9);
+    assert.ok(zoom.props.min < 1);
+    assert.ok(editor.previews()[0].props.crop.height > 3000);
+    editor.find(node => node.type === "button" && node.props.children === "Fit whole image").props.onClick();
+    editor.render();
+    const selected = editor.previews()[0].props.crop;
+    assert.ok(selected.x <= 0 && selected.y <= 0);
+    assert.ok(selected.x + selected.width >= 4000);
+    assert.ok(selected.y + selected.height >= 3000);
+    editor.find(node => node.type === "input" && node.props.type === "color").props.onChange({ target: { value: "#e0c9a0" } });
+    editor.render();
+    for (const item of editor.previews()) {
+      assert.equal(item.props.background, "#e0c9a0");
+      assert.deepEqual(item.props.crop, selected);
+    }
+    editor.find(node => node.type === "button" && node.props.children === "Use 1 image").props.onClick();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(editor.exported(), selected);
+    assert.equal(editor.exportedSettings().background, "#e0c9a0");
+    assert.equal(editor.saved()[0].file.type, "image/webp");
+  });
+}
+
+test("a zoomed-out image can be dragged within its background space", async () => {
+  const editor = editorHarness("product");
+  await editor.ready();
+  editor.previews()[0].props.onFrameRatioChange(3 / 4);
+  editor.render();
+  editor.find(node => node.type === "input" && node.props["aria-label"] === "Image zoom").props.onChange({ target: { value: ".5" } });
+  editor.render();
+  const before = editor.previews()[0].props.crop;
+  const frame = { setPointerCapture() {}, getBoundingClientRect: () => ({ width: 300, height: 400 }) };
+  const handlers = editor.previews()[0].props.frameProps;
+  handlers.onPointerDown({ isPrimary: true, button: 0, pointerId: 1, clientX: 0, clientY: 0, currentTarget: frame });
+  handlers.onPointerMove({ pointerId: 1, clientX: 10, clientY: 20, currentTarget: frame });
+  handlers.onPointerUp();
+  editor.render();
+  const after = editor.previews()[0].props.crop;
+  assert.ok(after.x < before.x && after.y < before.y);
+  assert.equal(after.width, before.width);
+  assert.equal(after.height, before.height);
+});
+
+test("changing the preview frame keeps extreme zoom-out values inside the new slider limits", async () => {
+  const editor = editorHarness("homepage", { naturalWidth: 100, naturalHeight: 2000 });
+  await editor.ready();
+  editor.previews()[0].props.onFrameRatioChange(2);
+  editor.render();
+  editor.find(node => node.type === "button" && node.props.children === "Fit whole image").props.onClick();
+  editor.render();
+  assert.equal(editor.find(node => node.type === "input" && node.props["aria-label"] === "Image zoom").props.value, .025);
+  editor.previews()[0].props.onFrameRatioChange(.5);
+  editor.render();
+  const zoom = editor.find(node => node.type === "input" && node.props["aria-label"] === "Image zoom");
+  assert.equal(zoom.props.value, .1);
+  assert.equal(zoom.props.min, .1);
+  assert.equal(editor.find(node => node.type === "button" && node.props.children === "Zoom out −").props.disabled, true);
 });
 const cropApi = load("lib/image-crop.ts");
 const { HeroLayout } = load("components/store/hero-layout.tsx", { "./hero-layout.module.css": {} });

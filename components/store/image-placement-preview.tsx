@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type HTMLAttributes } from "react";
-import { displayCropRect, type CropRect } from "@/lib/image-crop";
+import { CROP_BACKGROUND, displayCropRect, type CropRect } from "@/lib/image-crop";
 import { HeroLayout } from "./hero-layout";
 import styles from "./image-placement-preview.module.css";
 import slideshowStyles from "./hero-slideshow.module.css";
@@ -10,6 +10,7 @@ type Props = {
   target: "homepage" | "product";
   image: HTMLImageElement | null;
   crop: CropRect | null;
+  background?: string;
   viewportWidth?: number;
   guides?: boolean;
   slideCount?: number;
@@ -18,7 +19,7 @@ type Props = {
   onFrameRatioChange?: (ratio: number) => void;
 };
 
-export function ImagePlacementPreview({ target, image, crop, viewportWidth = 1440, guides = false, slideCount = 1, slideIndex = 0, frameProps, onFrameRatioChange }: Props) {
+export function ImagePlacementPreview({ target, image, crop, background = CROP_BACKGROUND, viewportWidth = 1440, guides = false, slideCount = 1, slideIndex = 0, frameProps, onFrameRatioChange }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -48,7 +49,7 @@ export function ImagePlacementPreview({ target, image, crop, viewportWidth = 144
     if (size.frameWidth > 0 && size.frameHeight > 0) onFrameRatioChange?.(size.frameWidth / size.frameHeight);
   }, [size.frameWidth, size.frameHeight, onFrameRatioChange]);
 
-  const frame = <div ref={frameRef} className={`${styles.frame}${frameProps ? ` ${styles.adjustable}` : ""}`} {...frameProps}>
+  const frame = <div ref={frameRef} className={`${styles.frame}${frameProps ? ` ${styles.adjustable}` : ""}`} {...frameProps} style={{ ...frameProps?.style, backgroundColor: background }}>
     {image && visible ? <img src={image.src} alt="Image as displayed on the website" draggable={false} className={styles.image} style={{ width: `${image.naturalWidth / visible.width * 100}%`, height: `${image.naturalHeight / visible.height * 100}%`, left: `${-visible.x / visible.width * 100}%`, top: `${-visible.y / visible.height * 100}%` }}/> : <p className={styles.loading} role="status">Loading image…</p>}
     {target === "homepage" && <div className={styles.overlays} aria-hidden="true">
       {slideCount > 1 && <div className={slideshowStyles.controls} style={viewportWidth <= 700 ? { top: 12, left: 16, right: 16, gap: 10 } : { top: 22, left: 22, right: 22, gap: 14 }}>
