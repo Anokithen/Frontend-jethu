@@ -4,12 +4,15 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "predev": "node scripts/build-pwa.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/build-pwa.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

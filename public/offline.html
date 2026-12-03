@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0b">
+  <meta name="robots" content="noindex">
+  <title>Offline catalogue | Jethu Fashion</title>
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/offline.css">
+  <script src="/offline.js" defer></script>
+</head>
+<body>
+  <header><a href="/" aria-label="Jethu Fashion home">JETHU <span>FASHION</span></a><span id="bag"></span></header>
+  <main>
+    <p class="eyebrow">YOUR EVERYDAY EDIT, SAVED</p>
+    <h1>A little pause.<br>Your style stays.</h1>
+    <p id="connection" role="status">We can’t reach the store right now. Browse the catalogue saved on this device while you reconnect.</p>
+    <p class="note">Saved prices and availability may have changed. Your saved bag stays on this device. Account services, wishlist syncing and checkout need a connection.</p>
+    <a class="button" id="retry" href="/">Try the store again</a>
+    <section aria-labelledby="catalogue-title">
+      <h2 id="catalogue-title">Saved catalogue</h2>
+      <label for="search">Find a piece</label>
+      <input id="search" type="search" placeholder="Search by name or category" autocomplete="off">
+      <p id="count" role="status"></p>
+      <div id="catalogue" class="grid"></div>
+      <noscript><p>Reconnect to browse the store. Enable JavaScript to see the saved catalogue.</p></noscript>
+    </section>
+  </main>
+</body>
+</html>
