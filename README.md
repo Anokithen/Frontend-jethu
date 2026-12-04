@@ -75,7 +75,7 @@ Crops are exported as optimized files (up to 2048 pixels on the longest edge, wi
 
 The **GOD Button** card includes **Back to home** and **My account** links for admin navigation.
 
-The homepage loops through the published images every 3 seconds, with rounded white progress bars over the image. Visitors can select an image or pause playback. Playback waits for the opening animation and image loading, and pauses when the carousel or browser tab is hidden. Deploy the matching backend update first; existing single-image settings remain supported and no database migration is required.
+The homepage loops through the published images every 3 seconds, with arrow-only previous/next buttons centered on the left and right sides of the image. Manual navigation or keyboard focus stops autoplay; hovering pauses it temporarily. Playback waits for the opening animation and image loading, pauses when the carousel or browser tab is hidden, and respects reduced-motion preferences. The crop preview uses the same arrow overlays. Deploy the matching backend update first; existing single-image settings remain supported and no database migration is required.
 
 ## Local development
 
