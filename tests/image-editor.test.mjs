@@ -129,7 +129,8 @@ test("desktop and mobile placement changes keep zoom and share the saved crop ac
   assert.deepEqual(editor.exported(), selected);
 });
 
-for (const target of ["product", "homepage"]) {
+{
+  const target = "product";
   test(`${target} zoom-out and Fit whole image keep the padded preview and saved crop consistent`, async () => {
     const editor = editorHarness(target);
     await editor.ready();
@@ -181,19 +182,20 @@ test("a zoomed-out image can be dragged within its background space", async () =
   assert.equal(after.height, before.height);
 });
 
-test("changing the preview frame keeps extreme zoom-out values inside the new slider limits", async () => {
+test("homepage crop fills both wide and narrow frames even when zoomed out", async () => {
   const editor = editorHarness("homepage", { naturalWidth: 100, naturalHeight: 2000 });
   await editor.ready();
   editor.previews()[0].props.onFrameRatioChange(2);
   editor.render();
-  editor.find(node => node.type === "button" && node.props.children === "Fit whole image").props.onClick();
+  assert.equal(editor.find(node => node.props?.children === "Fit whole image"), undefined);
+  editor.find(node => node.props?.["aria-label"] === "Image zoom").props.onChange({ target: { value: ".025" } });
   editor.render();
-  assert.equal(editor.find(node => node.type === "input" && node.props["aria-label"] === "Image zoom").props.value, .025);
+  assert.equal(editor.previews()[0].props.crop.height, 50);
   editor.previews()[0].props.onFrameRatioChange(.5);
   editor.render();
   const zoom = editor.find(node => node.type === "input" && node.props["aria-label"] === "Image zoom");
-  assert.equal(zoom.props.value, .1);
-  assert.equal(zoom.props.min, .1);
+  assert.equal(zoom.props.value, 1);
+  assert.equal(zoom.props.min, 1);
   assert.equal(editor.find(node => node.type === "button" && node.props.children === "Zoom out −").props.disabled, true);
 });
 const cropApi = load("lib/image-crop.ts");

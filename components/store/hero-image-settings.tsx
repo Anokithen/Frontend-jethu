@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { cancelStorefrontHeroImages, saveStorefrontHeroImages, uploadProductImage } from "@/lib/auth";
 import { DEFAULT_HERO_IMAGE_URL, useStore } from "./store-context";
-import { savedHeroCrop } from "@/lib/hero-image";
 import { HeroStorefrontPreview } from "./hero-storefront-preview";
 import { HeroImagePreview } from "./hero-image-preview";
 import styles from "./hero-image-settings.module.css";
@@ -65,7 +64,7 @@ export function HeroImageSettings() {
       for (; index < files.length; index++) {
         const job = files[index];
         setNotice(`Uploading image ${index + 1} of ${files.length}: ${job.file.name}…`);
-        const url = savedHeroCrop(await uploadProductImage(job.file, controller.signal));
+        const url = await uploadProductImage(job.file, controller.signal);
         if (changeRef.current !== change || controller.signal.aborted) return;
         if (job.replaceIndex === undefined) uploaded = [...uploaded, url];
         else uploaded = uploaded.map((previous, position) => position === job.replaceIndex ? url : previous);

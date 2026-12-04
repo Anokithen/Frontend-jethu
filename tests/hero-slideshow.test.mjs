@@ -185,8 +185,8 @@ test("horizontal swipes and keyboard arrows navigate while vertical gestures scr
   } finally { app.dispose(); }
 });
 
-test("publishing an editor crop preserves its framing, including intentional padding", () => {
+test("previously published editor crops also remove baked-in margins", () => {
   const src = "https://res.cloudinary.com/shop/image/upload/v123/homepage/photo.webp";
-  const app = mount([heroImages.savedHeroCrop(src)]);
-  try { assert.equal(app.current().src, src); } finally { app.dispose(); }
+  const app = mount([src + "#jethu-editor-crop"]);
+  try { assert.equal(app.current().src, src.replace("/upload/", "/upload/e_trim:10/")); } finally { app.dispose(); }
 });
