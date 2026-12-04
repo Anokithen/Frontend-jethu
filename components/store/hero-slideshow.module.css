@@ -1,12 +1,14 @@
-.slideshow { position: absolute; inset: 0; background: #15130e; isolation: isolate; }
+.slideshow { position: absolute; inset: 0; background: #15130e; isolation: isolate; overflow: hidden; }
 .slideshow .image { object-fit: cover; object-position: center 35%; }
-.slideshow > span { position: absolute; bottom: 20px; right: 24px; color: #090909; font-size: 12px; letter-spacing: .14em; text-shadow: 0 1px 5px #000; }
-.slideshow .image { position: absolute; inset: 0; opacity: 0; transition: opacity 250ms ease; }
-.slideshow .image.active { opacity: 1; }
+.slideshow > span { position: absolute; bottom: 20px; right: 24px; color: white; font-size: 12px; letter-spacing: .14em; text-shadow: 0 2px 8px #000b; }
+.slide { position: absolute; inset: 0; opacity: 0; transition: opacity 250ms ease; pointer-events: none; }
+.slide.active { opacity: 1; }
+.slideshow .background { object-fit: cover; object-position: center; filter: blur(28px) brightness(.6); transform: scale(1.1); }
+.slideshow .foreground { object-fit: contain; object-position: center; }
 .controls { position: absolute; z-index: 2; inset: 0; padding: 22px; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
 .arrow { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; padding: 0; color: white; background: #0007; border: 1px solid #ffffff80; border-radius: 50%; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
 .arrow svg { width: 24px; height: 24px; }
 .arrow:hover { background: #000b; }
 .arrow:focus-visible { outline: 2px solid white; outline-offset: 4px; }
 @media (max-width: 700px) { .controls { padding: 12px; } .slideshow > span { font-size: 8px; } }
-@media (prefers-reduced-motion: reduce) { .slideshow .image { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .slide { transition: none; } }

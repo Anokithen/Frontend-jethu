@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
+import { heroImageSource } from "@/lib/hero-image";
 import { useBrandIntroVisible } from "./brand-intro";
 import { DEFAULT_HERO_IMAGE_URL } from "./store-context";
 import styles from "./hero-slideshow.module.css";
@@ -12,6 +13,7 @@ export function HeroSlideshow({ images }: { images: string[] }) {
   const [cycle, setCycle] = useState(0);
   const [loaded, setLoaded] = useState<Set<string>>(() => new Set());
   const [failed, setFailed] = useState<Set<string>>(() => new Set());
+  const [originalSources, setOriginalSources] = useState<Set<string>>(() => new Set());
   const [paused, setPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -57,14 +59,30 @@ export function HeroSlideshow({ images }: { images: string[] }) {
 
   return (
     <div ref={regionRef} className={styles.slideshow} role="region" aria-roledescription="carousel" aria-label="The Everyday Edit" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setPaused(true)}>
-      {slides.map((url, position) => (position === index || loaded.has(url) || (position === (index + 1) % slides.length && loaded.has(slides[index]))) && (
-        <Image fill sizes="(max-width: 700px) 100vw, (max-width: 1023px) 56vw, (max-width: 1728px) 58vw, 1003px" loading={position === index ? "eager" : "lazy"} fetchPriority={position === index ? "high" : "low"} key={url} className={`${styles.image} ${position === index ? styles.active : ""}`} src={url} unoptimized={!/^https:\/\/(images\.unsplash\.com|res\.cloudinary\.com)\//.test(url)}
-          alt={`The Everyday Edit — image ${position + 1} of ${slides.length}`} aria-hidden={position !== index} style={images.length ? { objectPosition: "center" } : undefined}
-          ref={image => { if (image?.complete && image.naturalWidth) imageLoaded(url); }}
-          onLoad={() => imageLoaded(url)}
-          onError={() => setFailed(current => current.has(url) ? current : new Set([...current, url]))}
-        />
-      ))}
+      {slides.map((url, position) => {
+        if (!(position === index || loaded.has(url) || (position === (index + 1) % slides.length && loaded.has(slides[index])))) return null;
+        const src = originalSources.has(url) ? url : heroImageSource(url);
+        const imageProps = {
+          fill: true as const,
+          sizes: "(max-width: 700px) 100vw, (max-width: 1023px) 56vw, (max-width: 1728px) 58vw, 1003px",
+          loading: position === index ? "eager" as const : "lazy" as const,
+          fetchPriority: position === index ? "high" as const : "low" as const,
+          src,
+          unoptimized: !/^https:\/\/(images\.unsplash\.com|res\.cloudinary\.com)\//.test(src),
+        };
+        return <div key={url} className={`${styles.slide} ${position === index ? styles.active : ""}`}>
+          {images.length > 0 && <Image {...imageProps} className={styles.background} alt="" aria-hidden="true"/>}
+          <Image {...imageProps} className={`${styles.image} ${images.length ? styles.foreground : ""}`}
+            alt={`The Everyday Edit — image ${position + 1} of ${slides.length}`} aria-hidden={position !== index}
+            ref={image => { if (image?.complete && image.naturalWidth) imageLoaded(url); }}
+            onLoad={() => imageLoaded(url)}
+            onError={() => {
+              if (src !== url) setOriginalSources(current => new Set([...current, url]));
+              else setFailed(current => current.has(url) ? current : new Set([...current, url]));
+            }}
+          />
+        </div>;
+      })}
       {slides.length > 1 && <div className={styles.controls}>
         <button type="button" className={styles.arrow} aria-label="Previous image" onClick={() => changeSlide(-1)}><IconChevronLeft aria-hidden="true"/></button>
         <button type="button" className={styles.arrow} aria-label="Next image" onClick={() => changeSlide(1)}><IconChevronRight aria-hidden="true"/></button>

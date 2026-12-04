@@ -9,6 +9,10 @@ const require = createRequire(import.meta.url);
 const source = ts.transpileModule(readFileSync(new URL("../components/store/hero-slideshow.tsx", import.meta.url), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
 }).outputText;
+const heroImages = {};
+vm.runInNewContext(ts.transpileModule(readFileSync(new URL("../lib/hero-image.ts", import.meta.url), "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS },
+}).outputText, { exports: heroImages });
 
 function mount(images = ["first.jpg", "second.jpg", "third.jpg"], reduced = false) {
   const hooks = [], timers = new Map();
@@ -36,6 +40,7 @@ function mount(images = ["first.jpg", "second.jpg", "third.jpg"], reduced = fals
     "@tabler/icons-react": { IconChevronLeft: "left-icon", IconChevronRight: "right-icon" },
     "./brand-intro": { useBrandIntroVisible: () => intro.visible },
     "./store-context": { DEFAULT_HERO_IMAGE_URL: "default.jpg" },
+    "@/lib/hero-image": heroImages,
     "./hero-slideshow.module.css": {},
   };
   vm.runInNewContext(source, {
@@ -56,6 +61,7 @@ function mount(images = ["first.jpg", "second.jpg", "third.jpg"], reduced = fals
     timers, motion, document, intro, render,
     current: () => nodes(tree).find(node => node.type === "img" && !node.props["aria-hidden"]).props,
     buttons: () => nodes(tree).filter(node => node.type === "button"),
+    backgrounds: () => nodes(tree).filter(node => node.type === "img" && node.props.alt === ""),
     root: () => tree.props,
     click(label) { nodes(tree).find(node => node.props?.["aria-label"] === label).props.onClick(); render(); },
     load() { nodes(tree).find(node => node.type === "img" && !node.props["aria-hidden"]).props.onLoad(); render(); },
@@ -135,4 +141,30 @@ test("single-image and default-image heroes have no navigation controls or timer
       assert.equal(app.current().src, images[0] ?? "default.jpg");
     } finally { app.dispose(); }
   }
+});
+
+test("published photos use a border-trimmed foreground and matching decorative background", () => {
+  const original = "https://res.cloudinary.com/shop/image/upload/v123/homepage/photo.webp";
+  const app = mount([original]);
+  try {
+    const expected = original.replace("/upload/", "/upload/e_trim:10:white/");
+    assert.equal(app.current().src, expected);
+    assert.equal(app.backgrounds().length, 1);
+    assert.equal(app.backgrounds()[0].props.src, expected);
+    assert.equal(app.backgrounds()[0].props["aria-hidden"], "true");
+    assert.equal(app.backgrounds()[0].props.sizes, app.current().sizes);
+    app.current().onError(); app.render();
+    assert.equal(app.current().src, original);
+    assert.equal(app.backgrounds()[0].props.src, original);
+  } finally { app.dispose(); }
+});
+
+test("external and already-transformed image URLs keep their original delivery settings", () => {
+  for (const url of [
+    "https://images.example.test/photo.jpg",
+    "https://res.cloudinary.com/shop/image/upload/c_fill,w_800/v123/photo.webp",
+    "https://res.cloudinary.com/shop/image/upload/s--signature--/v123/photo.webp",
+  ]) assert.equal(heroImages.heroImageSource(url), url);
+  const app = mount([]);
+  try { assert.equal(app.backgrounds().length, 0); } finally { app.dispose(); }
 });

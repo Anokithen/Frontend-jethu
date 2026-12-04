@@ -65,6 +65,8 @@ If this execution environment blocks Turbopack’s subprocess ports, `npm run bu
 
 ## Homepage slideshow
 
+Published homepage photos are shown in full over a softly blurred, darkened copy that fills the banner. Standard Cloudinary uploads have white padding trimmed at delivery time; the stored photo and published URL stay intact. If trimming is unavailable, the slideshow retries the original image. Both layers use the same responsive source so the browser can reuse the image download. The built-in default banner keeps its original cover layout.
+
 In **Admin dashboard → Everyday Edit homepage slideshow**, select **Add images** to choose multiple JPEG, PNG, or WebP files (up to 10 images, 8 MB each). The preview editor lets you scroll through the image strip or use **Previous / Next**. Each image keeps its own crop settings. Choose original proportions, portrait, landscape, square or mobile portrait; zoom and drag, use the position sliders, or focus the crop and use arrow keys (Shift for larger steps). Desktop/mobile previews show approximate responsive framing. Select **Use images** to upload the prepared crops.
 
 The uploaded gallery scrolls horizontally with touch, the scrollbar, or **Previous images / Next images**. **View / crop** opens the full gallery and lets you re-crop existing photos. Remove images or move them earlier, then select **Publish homepage slideshow** to make the draft live. Failed uploads keep successful work and retry only the remaining crops. Cancel discards drafts or restores the previous slideshow after a publish attempt. While a replacement crop needs retrying, gallery ordering is locked so the retry updates the correct image.
