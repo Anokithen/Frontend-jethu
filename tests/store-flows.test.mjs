@@ -172,6 +172,47 @@ test("admin edits and deletes persisted products regardless of their ID format",
   } finally { app.dispose(); }
 });
 
+for (const editing of [false, true]) {
+  for (const sizes of [["8", "10", "12", "14", "16"], ["8-12", "12-16"]]) {
+    test(`admin can ${editing ? "edit" : "create"} a product with sizes ${sizes.join(", ")}`, async () => {
+      let saved;
+      const product = { ...catalog.products[0] };
+      const store = {
+        catalog: editing ? [product] : [],
+        addProduct(value) { store.catalog = [value]; },
+        updateProduct(value) { store.catalog = [value]; },
+      };
+      const persist = async value => { saved = { ...value, id: editing ? product.id : "p-saved" }; return saved; };
+      const app = mount("components/store/account-admin.tsx", "AdminProductCatalogPage", {}, {
+        "./store-context": { useStore: () => store },
+        "@/lib/auth": { checkAdmin: async () => {}, createCatalogProduct: persist, updateCatalogProduct: persist },
+      });
+      try {
+        await app.settle();
+        app.find(node => node.type === "button" && node.props.children === (editing ? "EDIT" : "+ ADD PRODUCT")).props.onClick();
+        app.render();
+        if (!editing) {
+          app.find(node => node.type === "input" && node.props.maxLength === 160).props.onChange({ target: { value: "Numeric Size Shirt" } });
+          app.render();
+          app.find(node => node.type === "select" && node.props.value === "Women").props.onChange({ target: { value: "Men" } });
+          app.render();
+          app.find(node => node.props?.onBusyChange && node.props?.onChange).props.onChange([{ url: product.image, label: "Front" }]);
+          app.render();
+        }
+        app.find(node => node.type === "select" && node.props["aria-label"] === "Size presets").props.onChange({ target: { value: sizes.join(", ") } });
+        app.render();
+        for (const size of sizes) assert.ok(app.find(node => node.type === "span" && node.props.children === size));
+        await form(app).props.onSubmit({ preventDefault() {} });
+        assert.deepEqual(Array.from(saved.sizes), sizes);
+        app.render();
+        app.find(node => node.type === "button" && node.props.children === "EDIT").props.onClick();
+        app.render();
+        assert.ok(app.find(node => node.type === "input" && node.props.value === sizes.join(", ")));
+      } finally { app.dispose(); }
+    });
+  }
+}
+
 test("return paths reject external destinations and accept internal query strings", () => {
   for (const path of ["https://evil.test", "//evil.test", "/\\evil.test", "/\nevil.test", "javascript:alert(1)"]) assert.equal(data.safeReturnPath(path), "");
   assert.equal(data.safeReturnPath("/collections/checkout?from=bag"), "/collections/checkout?from=bag");

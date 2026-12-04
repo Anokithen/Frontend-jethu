@@ -12,6 +12,10 @@ Deploy the backend and apply `0009_product_created_at` (`flask --app run.py db u
 
 Use `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build -- --webpack` for verification. In environments that cannot capture test subprocess output, `node --test --test-isolation=none tests/*.test.mjs` runs the same tests with individual results visible. Image editor previews intentionally include native image elements and may produce Next.js image optimization warnings.
 
+## Product sizes
+
+In **Admin → Product catalogue → Add product / Edit**, **Available sizes** offers letter, number (`8, 10, 12, 14, 16`) and range (`8-12, 12-16`) presets. Selecting a preset replaces the size list; edit the comma-separated values to match the product. The preview shows the options customers will see. You can mix formats, and a range such as `8-12` remains one selectable size on product pages and catalogue cards. Existing products can be edited to use these sizes without a backend migration.
+
 ## Product photo galleries
 
 In **Admin → Product catalogue → Add product / Edit**, the **Product photos** section accepts up to 10 JPEG, PNG or WebP files, each up to 8 MB. Select several files, preview/crop each one, and label the views (Front, Back, Left side, Right side, Detail, or a custom label). You can also add a photo URL. **Use as cover** moves a photo to the first position, which is used on catalogue cards and in the cart. Reorder or remove photos before saving the product.

@@ -1,6 +1,13 @@
 /* Shared layout constraints and final responsive rules. */
 body { overflow-x: visible; font-size: 16px; line-height: 1.5; }
 .admin-form input[type="checkbox"] { width: 20px; height: 20px; min-height: 20px; accent-color: var(--accent); }
+.product-sizes-field { min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--line); }
+.product-sizes-field legend { padding-inline: 6px; font-size: 14px; color: var(--ink); }
+.product-sizes-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 15px; }
+.product-sizes-field p { margin: 12px 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.product-sizes-preview { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.product-sizes-preview > span:first-child { color: var(--muted); margin-right: 4px; }
+.product-size-chip { padding: 8px 12px; border: 1px solid var(--line); color: var(--ink); overflow-wrap: anywhere; }
 main, section, article, form, header, footer, nav, .form-grid > *, .bag-layout > *, .detail-layout > * { min-width: 0; }
 h1, h2, h3, p, dt, dd, .admin-record > *, .profile-toolbar > * { overflow-wrap: anywhere; }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }

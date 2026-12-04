@@ -86,6 +86,17 @@ test("product links encode special characters in admin-entered slugs", () => {
   assert.ok(html.includes('href="/products/new%20dress%20%231%3F"'));
 });
 
+test("customer product pages and catalogue cards display numeric sizes and ranges as saved", () => {
+  mode(true);
+  store.catalog = [{ ...catalog.products[0], sizes: ["8", "10", "8-12", "12-16"] }];
+  const detail = render(Storefront, { productSlug: store.catalog[0].slug });
+  const collection = render(Storefront, { collection: "new-in" });
+  for (const size of store.catalog[0].sizes) {
+    assert.ok(detail.includes(`>${size}</button>`), `Product size: ${size}`);
+    assert.ok(collection.includes(`>${size}</option>`), `Catalogue size: ${size}`);
+  }
+});
+
 for (const slug of ["mens favourite", "new dress #1?", "தமிழ் ஆடை", "100% cotton", "mens%20favourite", "linen-shirt"]) {
   test(`product route displays the saved admin product for slug ${JSON.stringify(slug)}`, async () => {
     mode(true);
