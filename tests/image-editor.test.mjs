@@ -119,6 +119,7 @@ test("desktop and mobile placement changes keep zoom and share the saved crop ac
   editor.render();
   const previews = editor.previews();
   const selected = previews[0].props.crop;
+  assert.equal(selected.y, 0);
   assert.equal(selected.width, 1500);
   assert.equal(selected.height, 1500);
   assert.equal(previews.length, 4);

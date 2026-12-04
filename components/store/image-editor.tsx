@@ -39,7 +39,10 @@ export function ImageEditor({ images, initialIndex = 0, includeAll = false, targ
   const crop = image ? cropRect(image.naturalWidth, image.naturalHeight, current) : null;
   const fitZoom = image ? fitCropZoom(image.naturalWidth, image.naturalHeight, current.ratio) : 1;
   const minimumZoom = Math.min(MIN_CROP_ZOOM, fitZoom);
-  const viewportWidth = viewports[index] ?? 1440;
+  const [screenWidth] = useState(() => target === "homepage" && typeof document !== "undefined"
+    ? document.documentElement?.clientWidth || 1440
+    : 1440);
+  const viewportWidth = viewports[index] ?? screenWidth;
   const frameReady = Boolean(settings[index]);
   const viewLabel = views.find(view => view.width === viewportWidth)?.label ?? "Custom screen";
   const frameRatioChanged = useCallback((ratio: number) => {
@@ -48,9 +51,9 @@ export function ImageEditor({ images, initialIndex = 0, includeAll = false, targ
       const minimum = image ? Math.min(MIN_CROP_ZOOM, fitCropZoom(image.naturalWidth, image.naturalHeight, ratio)) : MIN_CROP_ZOOM;
       const zoom = clamp(selected?.zoom ?? 1, minimum, MAX_CROP_ZOOM);
       if (selected?.ratio && Math.abs(selected.ratio - ratio) < .000001 && selected.zoom === zoom) return previous;
-      return { ...previous, [index]: { ...(selected ?? initialCrop()), ratio, zoom } };
+      return { ...previous, [index]: { ...(selected ?? initialCrop()), y: selected?.y ?? (target === "homepage" ? 0 : 50), ratio, zoom } };
     });
-  }, [index, image]);
+  }, [index, image, target]);
 
   useEffect(() => {
     active.current = true;

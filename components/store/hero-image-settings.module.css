@@ -21,3 +21,5 @@
   .galleryToolbar { margin-top: 28px; }
   .imageActions button { flex: 1 1 auto; }
 }
+.previewStage { position: relative; width: 100%; overflow: hidden; margin-top: 12px; }
+.previewLayout { position: absolute; top: 0; left: 50%; transform-origin: top center; }

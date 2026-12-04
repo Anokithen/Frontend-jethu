@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { cancelStorefrontHeroImages, saveStorefrontHeroImages, uploadProductImage } from "@/lib/auth";
 import { DEFAULT_HERO_IMAGE_URL, useStore } from "./store-context";
 import { savedHeroCrop } from "@/lib/hero-image";
+import { HeroStorefrontPreview } from "./hero-storefront-preview";
 import { HeroImagePreview } from "./hero-image-preview";
 import styles from "./hero-image-settings.module.css";
 import { validateImageFiles } from "@/lib/image-crop";
@@ -170,6 +171,7 @@ export function HeroImageSettings() {
           catch (error) { setNotice(error instanceof Error ? error.message : "Invalid images."); }
         }} />
       </label>
+      <HeroStorefrontPreview images={images}/>
       <div className={styles.galleryToolbar}><p>{images.length || 1} image{images.length > 1 ? "s" : ""} · Scroll or use the gallery buttons</p><div><button type="button" disabled={images.length < 2} onClick={() => scrollImages(-1)} aria-label="Scroll homepage images left">Previous images</button><button type="button" disabled={images.length < 2} onClick={() => scrollImages(1)} aria-label="Scroll homepage images right">Next images</button></div></div>
       <div ref={galleryRef} className={styles.previews} role="region" aria-label="Uploaded homepage images" tabIndex={0}>
         {(images.length ? images : [DEFAULT_HERO_IMAGE_URL]).map((url, index) => (

@@ -8,5 +8,5 @@
 .arrow svg { width: 24px; height: 24px; }
 .arrow:hover { background: #000b; }
 .arrow:focus-visible { outline: 2px solid white; outline-offset: 4px; }
-@media (max-width: 700px) { .controls { padding: 12px; } .slideshow > span { font-size: 8px; } }
+@container (max-width: 700px) { .controls { padding: 12px; } .slideshow > span { font-size: 8px; } }
 @media (prefers-reduced-motion: reduce) { .slide { transition: none; } }
