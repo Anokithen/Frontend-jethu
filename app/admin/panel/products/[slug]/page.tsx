@@ -1,14 +1,26 @@
 "use client";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { checkAdmin } from "@/lib/auth";
 import { ProductGallery } from "@/components/store/product-gallery";
 import { money } from "@/lib/catalog";
 import { useStore } from "@/components/store/store-context";
 
 export default function AdminProductPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { catalog } = useStore();
+  const { catalog, catalogLoading, catalogError, refreshCatalog } = useStore();
+  const [access, setAccess] = useState("checking");
+  useEffect(() => {
+    let active = true;
+    checkAdmin().then(() => { if (active) setAccess("allowed"); }).catch(() => { if (active) setAccess("denied"); });
+    return () => { active = false; };
+  }, []);
   const product = catalog.find(item => item.slug === slug);
+  if (access === "checking") return <main className="page-shell"><p role="status">Checking admin access…</p></main>;
+  if (access === "denied") return <main className="page-shell"><h1>Admin sign in required</h1><Link href="/login">Sign in</Link></main>;
+  if (catalogLoading) return <main className="page-shell"><p role="status">Loading product…</p></main>;
+  if (catalogError && !product) return <main className="page-shell"><p role="alert">{catalogError}</p><button onClick={refreshCatalog}>Try again</button></main>;
   return <main className="page-shell admin-product-page">
     <Link className="button outline" href="/admin/panel">← BACK TO ADMIN PANEL</Link>
     {!product ? <section className="profile-card"><h1>Product not found</h1><p>Return to the admin panel and select a product from the catalogue.</p></section> : <article className="admin-product-detail">

@@ -29,6 +29,7 @@ function load(file, overrides = {}) {
 }
 const catalog = load("lib/catalog.ts");
 mocks["@/lib/catalog"] = catalog;
+mocks["@/lib/store-data"] = load("lib/store-data.ts");
 mocks["./hero-layout"] = load("components/store/hero-layout.tsx", { "./hero-layout.module.css": {} });
 mocks["./product-gallery"] = load("components/store/product-gallery.tsx", { "./product-gallery.module.css": {} });
 const Storefront = load("components/store/storefront.tsx").default;
@@ -154,4 +155,23 @@ test("the real store provider starts with delivery hidden before its settings re
   function Probe() { snapshot = context.useStore(); return null; }
   renderToStaticMarkup(React.createElement(context.StoreProvider, {}, React.createElement(Probe)));
   assert.equal(snapshot.deliveryDetailsEnabled, false);
+});
+
+test("hidden prices also hide quick add, price filters and price sort choices", () => {
+  mode(false);
+  const hidden = render(Storefront, { collection: "women" });
+  for (const text of ["MAX PRICE", "Price: Low to High", "Price: High to Low", "QUICK ADD"]) assert.ok(!hidden.includes(text), text);
+  mode(true);
+  const shown = render(Storefront, { collection: "women" });
+  for (const text of ["MAX PRICE", "Price: Low to High", "Price: High to Low", "QUICK ADD"]) assert.ok(shown.includes(text), text);
+});
+
+test("an empty live catalogue does not render an empty image source", () => {
+  mode(true);
+  store.catalog = [];
+  const html = render(Storefront);
+  assert.ok(!html.includes('src=""'));
+  assert.ok(!html.includes('href="#"'));
+  assert.ok(html.includes("Newsletter subscriptions will open soon"));
+  assert.ok(!html.includes("SUBSCRIBE"));
 });

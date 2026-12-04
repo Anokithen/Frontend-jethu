@@ -1,0 +1,196 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import test from "node:test";
+import vm from "node:vm";
+import ts from "typescript";
+
+const require = createRequire(import.meta.url);
+const storage = new Map();
+const localStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) };
+function load(file, dependencies = {}, globals = {}) {
+  const exports = {};
+  const source = ts.transpileModule(readFileSync(new URL(`../${file}`, import.meta.url), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  vm.runInNewContext(source, { exports, URL, Error, localStorage, require: name => dependencies[name] ?? require(name), ...globals });
+  return exports;
+}
+const data = load("lib/store-data.ts");
+const catalog = load("lib/catalog.ts");
+function mount(file, name, props, dependencies) {
+  const hooks = [];
+  let cursor, effects, tree;
+  const react = {
+    useState(initial) {
+      const state = hooks[cursor++] ??= { value: typeof initial === "function" ? initial() : initial };
+      return [state.value, next => { state.value = typeof next === "function" ? next(state.value) : next; }];
+    },
+    useRef(initial) { return hooks[cursor++] ??= { current: initial }; },
+    useMemo(callback, deps) {
+      const slot = cursor++;
+      const previous = hooks[slot];
+      if (!previous || deps.some((value, index) => value !== previous.deps[index])) hooks[slot] = { deps, value: callback() };
+      return hooks[slot].value;
+    },
+    useEffect(effect, deps) {
+      const slot = cursor++;
+      const previous = hooks[slot];
+      if (!previous || deps.some((value, index) => value !== previous.deps[index])) {
+        const state = hooks[slot] = { deps };
+        effects.push(() => { previous?.cleanup?.(); state.cleanup = effect(); });
+      }
+    },
+  };
+  const Component = load(file, {
+    react, "@/lib/catalog": catalog, "@/lib/store-data": data,
+    "next/link": "a", "./hero-image-settings": {}, "./image-upload-field": {}, ...dependencies,
+  }, { window: { confirm: () => true } })[name];
+  const nodes = node => !node || typeof node !== "object" ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
+  function render() { cursor = 0; effects = []; tree = Component(props); effects.forEach(effect => effect()); }
+  render();
+  return {
+    render, all: predicate => nodes(tree).filter(predicate), find: predicate => nodes(tree).find(predicate),
+    async settle() { await new Promise(resolve => setImmediate(resolve)); render(); },
+    dispose() { hooks.forEach(hook => hook?.cleanup?.()); },
+  };
+}
+const form = app => app.find(node => node.type === "form");
+
+test("login honors a safe checkout return URL and prevents duplicate submissions", async () => {
+  const destinations = [];
+  let calls = 0;
+  let finish;
+  const app = mount("components/store/auth-pages.tsx", "AuthPage", { mode: "login", nextPath: "/collections/checkout", initialEmail: "qa@example.test" }, {
+    "next/navigation": { useRouter: () => ({ replace: path => destinations.push(path) }) },
+    "@/lib/auth": { signIn: () => { calls++; return new Promise(resolve => { finish = resolve; }); } },
+  });
+  assert.ok(app.find(node => node.type === "a" && node.props.href === "/signup?next=%2Fcollections%2Fcheckout"));
+  const first = form(app).props.onSubmit({ preventDefault() {} });
+  await form(app).props.onSubmit({ preventDefault() {} });
+  assert.equal(calls, 1);
+  finish({ role: "customer" });
+  await first;
+  assert.deepEqual(destinations, ["/collections/checkout"]);
+  app.dispose();
+});
+
+test("reset codes stay tied to their original email until a new code is requested", async () => {
+  const app = mount("components/store/auth-pages.tsx", "AuthPage", { mode: "reset", initialEmail: "qa@example.test" }, {
+    "next/navigation": { useRouter: () => ({ replace() {} }) }, "@/lib/auth": { requestPasswordReset: async () => {} },
+  });
+  await form(app).props.onSubmit({ preventDefault() {} });
+  app.render();
+  assert.equal(app.find(node => node.type === "input" && node.props.type === "email").props.readOnly, true);
+  app.find(node => node.type === "button" && node.props.type === "button").props.onClick();
+  app.render();
+  assert.equal(app.find(node => node.type === "input" && node.props.type === "email").props.readOnly, false);
+  app.dispose();
+});
+
+test("demo checkout submits once, clears the bag only after success, and disables empty orders", async () => {
+  let calls = 0, removed = 0, finish;
+  const store = { cart: [{ product: catalog.products[0], quantity: 1, size: "S" }], pricesCheckoutEnabled: true, deliveryDetailsEnabled: true, settingsLoaded: true, remove: () => { removed++; } };
+  const app = mount("components/store/account-admin.tsx", "DemoCheckout", {}, {
+    "./store-context": { useStore: () => store },
+    "@/lib/auth": { getAccessToken: () => "token", currentUser: async () => ({}), createOrder: () => { calls++; return new Promise(resolve => { finish = resolve; }); } },
+  });
+  try {
+    await app.settle();
+    const button = app.find(node => node.type === "button" && node.props.onClick);
+    const first = button.props.onClick();
+    await button.props.onClick();
+    assert.equal(calls, 1);
+    assert.equal(removed, 0);
+    finish({ id: "order-1" });
+    await first;
+    assert.equal(removed, 1);
+    store.cart = [];
+    app.render();
+    assert.equal(app.find(node => node.type === "button" && node.props.onClick).props.disabled, true);
+  } finally { app.dispose(); }
+});
+
+test("temporary account request failures preserve the login session and provide retry", async () => {
+  let loggedOut = false;
+  class ApiError extends Error {}
+  const app = mount("components/store/account-admin.tsx", "AccountPage", {}, {
+    "./store-context": { useStore: () => ({ cart: [], wishlist: [] }) },
+    "@/lib/auth": { ApiError, getAccessToken: () => "token", currentUser: async () => { throw new Error("Offline"); }, signOut: () => { loggedOut = true; } },
+  });
+  try {
+    await app.settle();
+    assert.equal(loggedOut, false);
+    assert.ok(app.find(node => node.props?.role === "alert"));
+    assert.ok(app.find(node => node.type === "button" && node.props.children === "Try again"));
+  } finally { app.dispose(); }
+});
+
+test("a failed demo order keeps every item in the bag for retry", async () => {
+  let removed = false;
+  const store = { cart: [{ product: catalog.products[0], quantity: 1, size: "S" }], pricesCheckoutEnabled: true, deliveryDetailsEnabled: true, settingsLoaded: true, remove: () => { removed = true; } };
+  const app = mount("components/store/account-admin.tsx", "DemoCheckout", {}, {
+    "./store-context": { useStore: () => store },
+    "@/lib/auth": { getAccessToken: () => "token", currentUser: async () => ({}), createOrder: async () => { throw new Error("Order unavailable"); } },
+  });
+  try {
+    await app.settle();
+    await app.find(node => node.type === "button" && node.props.onClick).props.onClick();
+    app.render();
+    assert.equal(removed, false);
+    assert.equal(store.cart.length, 1);
+    assert.equal(app.find(node => node.props?.role === "status").props.children, "Order unavailable");
+    assert.equal(app.find(node => node.type === "button" && node.props.onClick).props.disabled, false);
+  } finally { app.dispose(); }
+});
+
+test("admin edits and deletes persisted products regardless of their ID format", async () => {
+  const product = { ...catalog.products[0], id: "p1" };
+  let updated, deleted;
+  const store = { catalog: [product], addProduct() {}, updateProduct() {}, deleteProduct() {} };
+  const app = mount("components/store/account-admin.tsx", "AdminProductCatalogPage", {}, {
+    "./store-context": { useStore: () => store },
+    "@/lib/auth": {
+      checkAdmin: async () => {}, updateCatalogProduct: async value => { updated = value; return value; },
+      createCatalogProduct: async () => assert.fail("An existing live product must be updated, not duplicated."),
+      deleteCatalogProduct: async id => { deleted = id; },
+    },
+  });
+  try {
+    await app.settle();
+    app.find(node => node.type === "button" && node.props.children === "EDIT").props.onClick();
+    app.render();
+    app.find(node => node.type === "input" && node.props.value === product.sizes.join(", ")).props.onChange({ target: { value: "S, M, L, XL, XXL, " } });
+    app.render();
+    assert.ok(app.find(node => node.type === "input" && node.props.value === "S, M, L, XL, XXL, "));
+    await form(app).props.onSubmit({ preventDefault() {} });
+    assert.equal(updated.id, product.id);
+    assert.deepEqual(Array.from(updated.sizes), ["S", "M", "L", "XL", "XXL"]);
+    app.render();
+    await app.find(node => node.type === "button" && node.props.children === "DELETE").props.onClick();
+    assert.equal(deleted, product.id);
+  } finally { app.dispose(); }
+});
+
+test("return paths reject external destinations and accept internal query strings", () => {
+  for (const path of ["https://evil.test", "//evil.test", "/\\evil.test", "/\nevil.test", "javascript:alert(1)"]) assert.equal(data.safeReturnPath(path), "");
+  assert.equal(data.safeReturnPath("/collections/checkout?from=bag"), "/collections/checkout?from=bag");
+});
+
+test("newest and price sorting work without mutating the catalogue", () => {
+  const products = [{ ...catalog.products[0], name: "Older", price: 500, createdAt: "2026-01-01T00:00:00Z" }, { ...catalog.products[1], name: "Newest", price: 100, createdAt: "2026-12-01T00:00:00Z" }];
+  assert.equal(data.sortProducts(products, "Newest")[0].name, "Newest");
+  assert.equal(data.sortProducts(products, "Price: Low to High")[0].price, 100);
+  assert.equal(data.sortProducts(products, "Price: High to Low")[0].price, 500);
+  assert.equal(products[0].name, "Older");
+});
+
+test("malformed browser storage falls back safely and invalid array items are discarded", () => {
+  const valid = value => typeof value === "string";
+  for (const value of ["broken-json", "{}", "null", "42"]) {
+    storage.set("qa-cache", value);
+    assert.equal(data.readStoredArray("qa-cache", valid).length, 0);
+  }
+  storage.set("qa-cache", '["valid",null,2,{}]');
+  assert.deepEqual(Array.from(data.readStoredArray("qa-cache", valid)), ["valid"]);
+});

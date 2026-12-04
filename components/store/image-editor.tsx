@@ -61,6 +61,8 @@ export function ImageEditor({ images, initialIndex = 0, includeAll = false, targ
 
   useEffect(() => {
     const urls = images.map(item => item.file ? URL.createObjectURL(item.file) : item.url || "");
+    // Blob URLs must be created and revoked in the same effect lifecycle.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSources(urls);
     return () => { urls.forEach((url, position) => { if (images[position].file) URL.revokeObjectURL(url); }); };
   }, [images]);
@@ -68,8 +70,11 @@ export function ImageEditor({ images, initialIndex = 0, includeAll = false, targ
   useEffect(() => {
     if (!src) return;
     let cancelled = false;
-    setError("");
-    loadCropImage(src).then(result => { if (!cancelled) setLoaded({ src, image: result }); }).catch(reason => { if (!cancelled) setError(reason instanceof Error ? reason.message : "Could not load image."); });
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      setError("");
+      return loadCropImage(src).then(result => { if (!cancelled) setLoaded({ src, image: result }); });
+    }).catch(reason => { if (!cancelled) setError(reason instanceof Error ? reason.message : "Could not load image."); });
     return () => { cancelled = true; };
   }, [src, retry]);
 

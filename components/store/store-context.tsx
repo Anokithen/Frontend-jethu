@@ -3,18 +3,37 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { products as demoProducts, type Product } from "@/lib/catalog";
-import { getStorefrontSettings, getWishlist, listProducts, saveWishlist } from "@/lib/auth";
+import { getAccessToken, getStorefrontSettings, getWishlist, listProducts, saveWishlist } from "@/lib/auth";
+import { isProduct, readStoredArray } from "@/lib/store-data";
 
 type CartLine = { product: Product; size: string; quantity: number };
 export const DEFAULT_HERO_IMAGE_URL = "https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=1300&q=90";
-type StoreContextValue = { cart: CartLine[]; wishlist: string[]; catalog: Product[]; catalogLoading: boolean; catalogError: string; refreshCatalog: () => void; heroImageUrls: string[]; setHeroImageUrls: React.Dispatch<React.SetStateAction<string[]>>; pricesCheckoutEnabled: boolean; deliveryDetailsEnabled: boolean; setPricesCheckoutEnabled: React.Dispatch<React.SetStateAction<boolean>>; addProduct: (product: Product) => void; updateProduct: (product: Product) => void; deleteProduct: (id: string) => void; add: (product: Product, size: string) => void; remove: (id: string, size?: string) => void; setQuantity: (id: string, size: string, quantity: number) => void; toggleWish: (id: string) => void };
+type StoreContextValue = {
+  cart: CartLine[]; wishlist: string[]; catalog: Product[]; catalogLoading: boolean; catalogError: string;
+  refreshCatalog: () => void; wishlistError: string; retryWishlist: () => void;
+  heroImageUrls: string[]; setHeroImageUrls: React.Dispatch<React.SetStateAction<string[]>>;
+  pricesCheckoutEnabled: boolean; deliveryDetailsEnabled: boolean; settingsLoaded: boolean;
+  setPricesCheckoutEnabled: React.Dispatch<React.SetStateAction<boolean>>;
+  addProduct: (product: Product) => void; updateProduct: (product: Product) => void; deleteProduct: (id: string) => void;
+  add: (product: Product, size: string) => void; remove: (id: string, size?: string) => void;
+  setQuantity: (id: string, size: string, quantity: number) => void; toggleWish: (id: string) => void;
+};
 const StoreContext = createContext<StoreContextValue | null>(null);
+const isCartLine = (value: unknown): value is CartLine => {
+  if (!value || typeof value !== "object") return false;
+  const line = value as CartLine;
+  return isProduct(line.product) && typeof line.size === "string" && Number.isInteger(line.quantity) && line.quantity >= 1 && line.quantity <= 99;
+};
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [cart, setCart] = useState<CartLine[]>([]); const [wishlist, setWishlist] = useState<string[]>([]); const [catalog, setCatalog] = useState<Product[]>(demoProducts); const [ready, setReady] = useState(false);
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [wishlist, setWishlist] = useState<string[]>([]);
+  const [catalog, setCatalog] = useState<Product[]>(demoProducts);
+  const [ready, setReady] = useState(false);
   const pathname = usePathname();
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState("");
   const [catalogRevision, setCatalogRevision] = useState(0);
+  const catalogMutation = useRef(0);
   const refreshCatalog = useCallback(() => setCatalogRevision(revision => revision + 1), []);
   const [heroImageUrls, updateHeroImageUrls] = useState<string[]>([]);
   const [pricesCheckoutEnabled, updatePricesCheckoutEnabled] = useState(true);
@@ -29,14 +48,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     updatePricesCheckoutEnabled(value);
     setSettingsLoaded(true);
   }, []);
-  const [cartToast, setCartToast] = useState(false); const cartToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [cartToast, setCartToast] = useState(false);
+  const cartToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wishlistSnapshot = useRef<string[]>([]);
+  const wishlistRevision = useRef(0);
+  const wishlistDirty = useRef(false);
+  const wishlistSave = useRef<Promise<void>>(Promise.resolve());
+  const [wishlistError, setWishlistError] = useState("");
+
   useEffect(() => {
-    try {
-      setCart(JSON.parse(localStorage.getItem("jf-cart") || "[]"));
-      setWishlist(JSON.parse(localStorage.getItem("jf-wishlist") || "[]"));
-      setCatalog(JSON.parse(localStorage.getItem("jf-products") || "null") || demoProducts);
-    } catch {}
-    setReady(true);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setCart(readStoredArray("jf-cart", isCartLine));
+      if (!getAccessToken()) {
+        const saved = readStoredArray("jf-wishlist", (value): value is string => typeof value === "string");
+        wishlistSnapshot.current = saved;
+        setWishlist(saved);
+      }
+      if (catalogMutation.current === 0) setCatalog(readStoredArray("jf-products", isProduct, demoProducts));
+      setReady(true);
+    });
+    return () => { active = false; };
   }, []);
   useEffect(() => {
     let active = true;
@@ -44,25 +77,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const refresh = () => {
       if (document.visibilityState === "hidden") return;
       const requestId = ++latestRequest;
+      const revision = catalogMutation.current;
       setCatalogError("");
       if (!navigator.onLine) {
         setCatalogLoading(false);
-        setCatalogError("You are offline. Reconnect to load this product.");
+        setCatalogError("You are offline. Reconnect to load the catalogue.");
         return;
       }
       setCatalogLoading(true);
       listProducts().then(remoteProducts => {
         if (!active || requestId !== latestRequest) return;
-        setCatalog(current => {
-          const remoteIds = new Set(remoteProducts.map(product => product.id));
-          const productsById = new Map<string, Product>(current.filter(product => !product.id.startsWith("p-") || remoteIds.has(product.id)).map(product => [product.id, product] as const));
-          remoteProducts.forEach(product => productsById.set(product.id, product));
-          return [...productsById.values()];
-        });
+        // Live catalogue is authoritative; never mix demo products into it.
+        if (revision === catalogMutation.current) setCatalog(remoteProducts);
         setCatalogLoading(false);
       }).catch(() => {
         if (!active || requestId !== latestRequest) return;
-        setCatalogError("We couldn't load this product. Please try again.");
+        setCatalogError("We couldn't load the catalogue. Please try again.");
         setCatalogLoading(false);
       });
     };
@@ -85,7 +115,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const requestId = ++latestRequest;
       const revision = settingsRevision.current;
       getStorefrontSettings().then(settings => {
-        // A delayed read must never undo a successful admin publish.
         if (!active || requestId !== latestRequest || revision !== settingsRevision.current) return;
         updateHeroImageUrls(settings.hero_image_urls);
         updatePricesCheckoutEnabled(settings.prices_checkout_enabled !== false);
@@ -103,21 +132,92 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       document.removeEventListener("visibilitychange", refreshSettings);
     };
   }, [pathname]);
+
+  const persistWishlist = useCallback((ids: string[]) => {
+    const owner = getAccessToken();
+    if (!owner) return;
+    const revision = wishlistRevision.current;
+    const items = ids.map(id => catalog.find(product => product.id === id)).filter((item): item is Product => !!item);
+    setWishlistError("");
+    // Serialize writes so a slow earlier request cannot undo a later toggle.
+    wishlistSave.current = wishlistSave.current.then(async () => {
+      if (getAccessToken() !== owner) return;
+      await saveWishlist(items);
+      if (getAccessToken() === owner && revision === wishlistRevision.current) wishlistDirty.current = false;
+    }).catch(() => {
+      if (getAccessToken() === owner && revision === wishlistRevision.current) setWishlistError("Your wishlist changes haven't synced. Please try again.");
+    });
+  }, [catalog]);
+  const retryWishlist = useCallback(() => persistWishlist(wishlistSnapshot.current), [persistWishlist]);
   useEffect(() => {
+    let active = true;
     const sync = () => {
-      if (!navigator.onLine || !localStorage.getItem("jf-access-token")) return;
-      getWishlist().then(items => setWishlist(items.map(item => String(item.id)))).catch(() => {});
+      const owner = getAccessToken();
+      if (!navigator.onLine || !owner) return;
+      if (wishlistDirty.current) { retryWishlist(); return; }
+      const revision = wishlistRevision.current;
+      getWishlist().then(items => {
+        if (!active || getAccessToken() !== owner || revision !== wishlistRevision.current) return;
+        const ids = items.map(item => String(item.id));
+        wishlistSnapshot.current = ids;
+        setWishlist(ids);
+      }).catch(() => {});
     };
-    window.addEventListener("jf-session-change", sync);
+    const sessionChanged = () => {
+      wishlistRevision.current += 1;
+      wishlistDirty.current = false;
+      wishlistSnapshot.current = [];
+      setWishlist([]);
+      setWishlistError("");
+      sync();
+    };
+    window.addEventListener("jf-session-change", sessionChanged);
     window.addEventListener("online", sync);
     sync();
-    return () => { window.removeEventListener("jf-session-change", sync); window.removeEventListener("online", sync); };
-  }, []);
+    return () => {
+      active = false;
+      window.removeEventListener("jf-session-change", sessionChanged);
+      window.removeEventListener("online", sync);
+    };
+  }, [retryWishlist]);
   useEffect(() => { if (ready) { try { localStorage.setItem("jf-cart", JSON.stringify(cart)); } catch {} } }, [cart, ready]);
   useEffect(() => { if (ready) { try { localStorage.setItem("jf-wishlist", JSON.stringify(wishlist)); } catch {} } }, [wishlist, ready]);
   useEffect(() => { if (ready) { try { localStorage.setItem("jf-products", JSON.stringify(catalog)); } catch {} } }, [catalog, ready]);
   useEffect(() => () => { if (cartToastTimer.current) clearTimeout(cartToastTimer.current); }, []);
-  const value = useMemo(() => ({ cart, wishlist, catalog, catalogLoading, catalogError, refreshCatalog, heroImageUrls, setHeroImageUrls, pricesCheckoutEnabled, deliveryDetailsEnabled: settingsLoaded && pricesCheckoutEnabled, setPricesCheckoutEnabled, addProduct: (product: Product) => setCatalog(old => [...old.filter(p => p.id !== product.id), product]), updateProduct: (product: Product) => setCatalog(old => old.map(p => p.id === product.id ? product : p)), deleteProduct: (id: string) => setCatalog(old => old.filter(p => p.id !== id)), add: (product: Product, size: string) => { setCart(old => { const line = old.find(item => item.product.id === product.id && item.size === size); return line ? old.map(item => item === line ? { ...item, quantity: item.quantity + 1 } : item) : [...old, { product, size, quantity: 1 }]; }); setCartToast(true); if (cartToastTimer.current) clearTimeout(cartToastTimer.current); cartToastTimer.current = setTimeout(() => setCartToast(false), 2200); }, remove: (id: string, size?: string) => setCart(old => old.filter(line => line.product.id !== id || (size && line.size !== size))), setQuantity: (id: string, size: string, quantity: number) => setCart(old => old.map(line => line.product.id === id && line.size === size ? { ...line, quantity } : line).filter(line => line.quantity > 0)), toggleWish: (id: string) => setWishlist(old => { const next = old.includes(id) ? old.filter(item => item !== id) : [...old, id]; if (localStorage.getItem("jf-access-token")) { const products = next.map(productId => catalog.find(product => product.id === productId)).filter((product): product is Product => !!product); void saveWishlist(products).catch(() => {}); } return next; }) }), [cart, wishlist, catalog, catalogLoading, catalogError, refreshCatalog, heroImageUrls, pricesCheckoutEnabled, settingsLoaded, setHeroImageUrls, setPricesCheckoutEnabled]);
+
+  const value = useMemo<StoreContextValue>(() => ({
+    cart, wishlist, catalog, catalogLoading, catalogError, refreshCatalog, wishlistError, retryWishlist,
+    heroImageUrls, setHeroImageUrls, settingsLoaded,
+    pricesCheckoutEnabled: settingsLoaded && pricesCheckoutEnabled,
+    deliveryDetailsEnabled: settingsLoaded && pricesCheckoutEnabled, setPricesCheckoutEnabled,
+    addProduct: product => { catalogMutation.current += 1; setCatalog(old => [...old.filter(p => p.id !== product.id), product]); },
+    updateProduct: product => { catalogMutation.current += 1; setCatalog(old => old.map(p => p.id === product.id ? product : p)); },
+    deleteProduct: id => { catalogMutation.current += 1; setCatalog(old => old.filter(p => p.id !== id)); },
+    add: (product, size) => {
+      if (!product.sizes.includes(size)) return;
+      setCart(old => {
+        const line = old.find(item => item.product.id === product.id && item.size === size);
+        return line ? old.map(item => item === line ? { ...item, quantity: Math.min(99, item.quantity + 1) } : item) : [...old, { product, size, quantity: 1 }];
+      });
+      setCartToast(true);
+      if (cartToastTimer.current) clearTimeout(cartToastTimer.current);
+      cartToastTimer.current = setTimeout(() => setCartToast(false), 2200);
+    },
+    remove: (id, size) => setCart(old => old.filter(line => line.product.id !== id || (size !== undefined && line.size !== size))),
+    setQuantity: (id, size, quantity) => {
+      if (!Number.isInteger(quantity)) return;
+      setCart(old => old.map(line => line.product.id === id && line.size === size ? { ...line, quantity: Math.min(99, quantity) } : line).filter(line => line.quantity > 0));
+    },
+    toggleWish: id => {
+      const current = wishlistSnapshot.current;
+      const next = current.includes(id) ? current.filter(item => item !== id) : [...current, id];
+      wishlistSnapshot.current = next;
+      wishlistRevision.current += 1;
+      wishlistDirty.current = true;
+      setWishlist(next);
+      persistWishlist(next);
+    },
+  }), [cart, wishlist, catalog, catalogLoading, catalogError, refreshCatalog, wishlistError, retryWishlist, heroImageUrls, setHeroImageUrls, settingsLoaded, pricesCheckoutEnabled, setPricesCheckoutEnabled, persistWishlist]);
   return <StoreContext.Provider value={value}>{children}{cartToast && <div className="cart-toast" role="status" aria-live="polite"><span aria-hidden="true">✓</span>Added to cart</div>}</StoreContext.Provider>;
 }
 export function useStore() { const value = useContext(StoreContext); if (!value) throw new Error("StoreProvider is missing"); return value; }

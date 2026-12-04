@@ -4,6 +4,13 @@ export type AuthUser = { id: number; name: string; email: string; phone?: string
 const configuredApiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
 const apiBase = configuredApiBase || (process.env.NODE_ENV === "development" ? "http://localhost:5000/api/v1" : "");
 
+export class ApiError extends Error {
+  constructor(message: string, public status: number, public code?: string) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 function apiUrl(path: string) {
   if (!apiBase) {
     throw new Error("The API URL is not configured. Set NEXT_PUBLIC_API_BASE_URL in the deployment environment and rebuild.");
@@ -26,13 +33,14 @@ function apiUrl(path: string) {
   return `${url.origin}/api/v1${path}`;
 }
 
-function token() { return typeof window === "undefined" ? "" : localStorage.getItem("jf-access-token") || ""; }
+export function getAccessToken() { try { return typeof window === "undefined" ? "" : localStorage.getItem("jf-access-token") || ""; } catch { return ""; } }
 async function request(path: string, options: RequestInit = {}, timeoutMs = 20000) {
   const headers = new Headers(options.headers);
   if (options.body !== undefined && !(options.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
-  if (token()) headers.set("Authorization", "Bearer " + token());
+  const accessToken = getAccessToken();
+  if (accessToken) headers.set("Authorization", "Bearer " + accessToken);
   const url = apiUrl(path);
   let response: Response;
   let payload;
@@ -54,7 +62,7 @@ async function request(path: string, options: RequestInit = {}, timeoutMs = 2000
     }
     throw error;
   }
-  if (!response.ok) throw new Error(payload.error || payload.msg || "The account service could not complete the request.");
+  if (!response.ok) throw new ApiError(payload.error || payload.msg || "The service could not complete the request.", response.status, payload.error_code);
   return payload;
 }
 
@@ -175,4 +183,4 @@ export async function cancelStorefrontHeroImages(operationId: string, signal?: A
   }
   return result.hero_image_urls as string[];
 }
-export function signOut() { localStorage.removeItem("jf-access-token"); localStorage.removeItem("jf-customer"); if(typeof window!=="undefined") window.dispatchEvent(new Event("jf-session-change")); }
+export function signOut() { try { localStorage.removeItem("jf-access-token"); localStorage.removeItem("jf-customer"); localStorage.removeItem("jf-wishlist"); } finally { if(typeof window!=="undefined") window.dispatchEvent(new Event("jf-session-change")); } }

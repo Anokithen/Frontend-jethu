@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useStore } from "./store-context";
 
 const copy: Record<string, { title: string; body: string; deliveryBody?: string; requiresDelivery?: boolean }> = {
+  "instagram": { title: "INSTAGRAM", body: "Our verified Instagram page will be linked here when it is confirmed. For now, visit Contact Us for support updates." },
+  "facebook": { title: "FACEBOOK", body: "Our verified Facebook page will be linked here when it is confirmed. For now, visit Contact Us for support updates." },
+  "tiktok": { title: "TIKTOK", body: "Our verified TikTok page will be linked here when it is confirmed. For now, visit Contact Us for support updates." },
   "about-us": { title: "ABOUT JETHU FASHION", body: "Jethu Fashion is a Sri Lankan fashion concept built around considered everyday pieces. Our story and sourcing details will be added as they are confirmed." },
   "contact-us": { title: "CONTACT US", body: "Our customer care contact details are being configured. Please check back soon for verified support channels." },
   "faqs": { title: "FREQUENTLY ASKED QUESTIONS", body: "Sizing, garment care and exchange information will be published here once confirmed by the business.", deliveryBody: "Order, delivery, payment, sizing and exchange information will be published here once confirmed by the business." },

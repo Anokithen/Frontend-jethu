@@ -25,8 +25,12 @@ export function PwaManager() {
   useEffect(() => {
     const display = window.matchMedia("(display-mode: standalone)");
     const standalone = () => display.matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-    try { setDismissed(Date.now() - Number(localStorage.getItem("jf-install-dismissed") || 0) < 7 * 86400000); } catch { setDismissed(false); }
-    setIos(!standalone() && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)));
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      try { setDismissed(Date.now() - Number(localStorage.getItem("jf-install-dismissed") || 0) < 7 * 86400000); } catch { setDismissed(false); }
+      setIos(!standalone() && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)));
+    });
     const connectionChanged = () => setOffline(!navigator.onLine);
     connectionChanged();
     const beforeInstall = (event: Event) => {
@@ -41,7 +45,6 @@ export function PwaManager() {
     window.addEventListener("appinstalled", installed);
     display.addEventListener("change", installed);
 
-    let active = true;
     let registration: ServiceWorkerRegistration | undefined;
     let worker: ServiceWorker | null = null;
     const checkWorker = () => {

@@ -1,0 +1,163 @@
+JETHU FASHION — FUNCTIONAL QA REPORT
+Date: 2026-12-04
+Scope: local source, isolated API/component tests, production compilation, HTTP routes.
+
+FIXED FINDINGS
+
+01. HIGH — Orders trusted prices, names and images supplied by the browser.
+    Orders now load product data from the database and calculate totals server-side.
+
+02. HIGH — Orders accepted deleted products, unavailable sizes and fractional/boolean quantities.
+    Existing products, valid sizes, integer quantities (1–99) and database-safe totals are required.
+    Repeated lines cannot bypass the per-product/size quantity limit.
+
+03. HIGH — Wishlist responses and saves could arrive out of order, losing recent changes.
+    Writes are serialized; old reads cannot replace newer toggles. Failed saves expose retry.
+
+04. HIGH — The previous account's wishlist remained after logout/account switching.
+    Session changes clear the prior account's state; responses are checked against their session.
+
+05. MEDIUM — Live catalogue responses were merged with demo products.
+    The live list now replaces demo/cached data, including when the live list is empty.
+    Catalogue reads started before an admin mutation cannot undo the successful mutation.
+
+06. MEDIUM — Sign-in/sign-up ignored the checkout return destination.
+    Valid internal destinations survive login, signup, password reset and links between forms.
+    External URLs, protocol-relative URLs and malformed paths are rejected.
+
+07. MEDIUM — Prices briefly appeared before store settings loaded; hidden-price mode retained price filters and Quick Add.
+    Price and checkout controls are gated by loaded settings. Hidden-price mode also hides price filtering/sorting and Quick Add.
+
+08. MEDIUM — Newest sorting did nothing.
+    New products receive server-controlled UTC creation dates; Newest now sorts by those dates.
+    Legacy products retain unknown dates rather than receiving invented dates.
+
+09. MEDIUM — Repeated checkout clicks could record duplicate orders.
+    Submission is locked while a request is in flight; empty orders are disabled.
+    A failed request preserves the bag for retry; only a successful request clears submitted lines.
+
+10. MEDIUM — Cart quantities could exceed the API limit, and invalid sizes could be added.
+    The cart caps quantities at 99, rejects fractional quantities and validates selected sizes.
+
+11. MEDIUM — Corrupt or incorrectly shaped local storage could crash storefront rendering.
+    Cart, catalogue and wishlist hydration now validate arrays and discard invalid items.
+
+12. MEDIUM — Duplicate wishlist IDs caused a database integrity error.
+    The API deduplicates IDs and rejects empty, overlong and boolean IDs.
+
+13. MEDIUM — The admin sizes input removed trailing commas during typing.
+    Raw text is retained while editing; sizes are parsed, deduplicated and validated at save time.
+
+14. MEDIUM — Product edit/delete behavior depended on the ID's spelling.
+    Existing records always use update/delete APIs, independent of prefix or demo ID collisions.
+    Updates keep the existing catalogue entry; deletes are blocked during other editor operations.
+
+15. MEDIUM — Admins could not maintain swatch colour, new-arrival or best-seller flags.
+    The editor now exposes these existing product fields and links to its product preview.
+
+16. MEDIUM — Invalid product slugs and oversized prices reached persistence/navigation.
+    Slashes, dot-only segments, control characters and out-of-range prices are rejected.
+    Unicode product names can generate slugs. Invalid hex colour values are rejected.
+
+17. MEDIUM — Email/phone checks accepted malformed addresses and misplaced plus signs.
+    Registration/login/reset email validation and signup phone validation were tightened.
+
+18. MEDIUM — Temporary account request failures signed users out, and failed admin activity reads stayed on Loading.
+    Network failures retain the session and show retry. Expired/revoked sessions still sign out.
+    Admin activity failures show an error and retry rather than an endless loading message.
+
+19. MEDIUM — Admin product details skipped an admin check and showed Not Found before catalogue loading finished.
+    Admin access is checked first; catalogue loading/error states precede missing-product messaging.
+
+20. MEDIUM — Unknown collection and information URLs returned successful generic content.
+    Unsupported routes now return 404 with a useful recovery page.
+
+21. LOW — Support links pointed to #; social links led to generic placeholder pages; newsletter claimed a subscription without saving it.
+    Support leads to Contact Us; social pages clearly state availability. Newsletter signup is marked coming soon instead of claiming success.
+
+22. LOW — A short/empty catalogue rendered an empty best-seller image source.
+    The feature image now has a valid editorial fallback.
+
+23. LOW — Stored UTC timestamps lacked timezone information in JSON.
+    Product, account and order dates now explicitly include UTC to prevent local-date misinterpretation.
+
+24. MEDIUM — MySQL credentials containing URL-reserved characters could be misparsed.
+    SQLAlchemy URL construction now preserves username/password components safely.
+
+25. LOW — Following a search result could leave the search panel open.
+    Selecting a result closes the panel and clears the query.
+
+26. LOW — Static analysis failed with six React effect errors and unused variables.
+    Lint errors and unused-variable warnings were resolved. Seven existing native-image optimization warnings remain in preview/gallery/admin components.
+
+VERIFICATION
+
+- Frontend: 88 component/state/utility/service-worker regression tests.
+- Backend: 55 isolated API, authorization, gallery, image-provider and migration tests.
+- TypeScript: npm run typecheck.
+- Lint: zero errors; seven image optimization warnings.
+- Production build: npm run build -- --webpack (the standard Turbopack build stalled in this environment).
+- HTTP: 43 local route/asset checks, covering storefront, collections, product URLs, account/admin/auth pages, information pages, 404s and PWA assets.
+- API tests use in-memory SQLite; image and email providers are mocked. Live database data and customer accounts were not changed.
+
+DEPLOYMENT REQUIREMENT
+
+Deploy the backend and run `flask --app run.py db upgrade` from Backend-jethu before deploying the frontend.
+Migration 0009_product_created_at adds the nullable creation-date column used by Newest sorting.
+This audit changed local source only; it did not deploy to Railway/Vercel or migrate a live database.
+
+REMAINING LAUNCH WORK / VERIFICATION LIMITS
+
+- Payments remain demo-only. A real payment provider and checkout integration are not implemented.
+- Delivery charges, tracking, final return/size/privacy/terms copy and verified contact/social destinations still require business configuration/content.
+- Newsletter delivery/subscriber persistence is not connected. The UI now states that subscriptions are not open.
+- Live Brevo email delivery and Cloudinary uploads were not exercised; existing provider behavior was tested with mocks.
+- MySQL-specific execution/concurrency was not verified against a live MySQL instance.
+- Browser access host was unavailable. Desktop/mobile rendering, keyboard focus in a real browser, browser console/hydration, real-device PWA installation and performance metrics remain unverified.
+- HTTP route tests establish status and server-rendered content, not full browser end-to-end behavior.
+- Missing product UI is resolved client-side; product URLs still use the existing client-fetched catalogue architecture.
+
+HTTP ROUTE RESULTS
+PASS 200 /
+PASS 200 /collections/women
+PASS 200 /collections/men
+PASS 200 /collections/kids
+PASS 200 /collections/accessories
+PASS 200 /collections/new-in
+PASS 200 /collections/best-sellers
+PASS 200 /collections/sale
+PASS 200 /collections/wishlist
+PASS 200 /collections/bag
+PASS 200 /collections/checkout
+PASS 200 /products/linen-shirt
+PASS 200 /products/qa-new-product
+PASS 200 /account
+PASS 200 /admin/panel
+PASS 200 /admin/products
+PASS 200 /admin/accounts
+PASS 200 /admin/panel/products/linen-shirt
+PASS 200 /login?next=%2Fcollections%2Fcheckout
+PASS 200 /signup?next=%2Fcollections%2Fcheckout
+PASS 200 /forgot-password
+PASS 200 /pages/about-us
+PASS 200 /pages/contact-us
+PASS 200 /pages/faqs
+PASS 200 /pages/size-guide
+PASS 200 /pages/delivery-information
+PASS 200 /pages/returns-and-exchanges
+PASS 200 /pages/privacy-policy
+PASS 200 /pages/terms-and-conditions
+PASS 200 /pages/track-order
+PASS 200 /pages/instagram
+PASS 200 /pages/facebook
+PASS 200 /pages/tiktok
+PASS 404 /qa-does-not-exist
+PASS 404 /collections/qa-does-not-exist
+PASS 404 /pages/qa-does-not-exist
+PASS 200 /offline.html
+PASS 200 /offline.css
+PASS 200 /offline.js
+PASS 200 /sw.js
+PASS 200 /icons/icon-192.png
+PASS 200 /icons/icon-512.png
+PASS 200 /manifest.webmanifest

@@ -2,6 +2,16 @@
 
 Next.js 16 storefront and account dashboard for Jethu Fashion.
 
+## QA fixes
+
+See `QA_REPORT.txt` for findings, verification, and remaining launch configuration. The live API catalogue now replaces demo/cached data on successful refreshes. Product pages retain loading/error states, and catalogue reads cannot overwrite successful admin mutations. Prices, price filters, quick add, delivery, and checkout stay hidden until the saved storefront setting permits them.
+
+Sign-in/sign-up/password-reset links preserve validated internal return destinations. Wishlist writes are serialized, failed writes can be retried, and account changes clear the previous account's wishlist. Temporary account request failures retain the session. Cart quantities match the API's 99-item limit; repeated order submission is blocked while saving. Unknown collection/information URLs return 404.
+
+Deploy the backend and apply `0009_product_created_at` (`flask --app run.py db upgrade`) before this frontend. Newest sorting uses server-controlled creation dates; existing products without dates retain their relative order after dated products.
+
+Use `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build -- --webpack` for verification. In environments that cannot capture test subprocess output, `node --test --test-isolation=none tests/*.test.mjs` runs the same tests with individual results visible. Image editor previews intentionally include native image elements and may produce Next.js image optimization warnings.
+
 ## Product photo galleries
 
 In **Admin → Product catalogue → Add product / Edit**, the **Product photos** section accepts up to 10 JPEG, PNG or WebP files, each up to 8 MB. Select several files, preview/crop each one, and label the views (Front, Back, Left side, Right side, Detail, or a custom label). You can also add a photo URL. **Use as cover** moves a photo to the first position, which is used on catalogue cards and in the cart. Reorder or remove photos before saving the product.
