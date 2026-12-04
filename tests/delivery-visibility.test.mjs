@@ -33,6 +33,7 @@ mocks["@/lib/store-data"] = load("lib/store-data.ts");
 mocks["./hero-layout"] = load("components/store/hero-layout.tsx", { "./hero-layout.module.css": {} });
 mocks["./product-gallery"] = load("components/store/product-gallery.tsx", { "./product-gallery.module.css": {} });
 const Storefront = load("components/store/storefront.tsx").default;
+const ProductPage = load("app/products/[slug]/page.tsx", { "@/components/store/storefront": Storefront }).default;
 const { InformationContent } = load("components/store/information-page.tsx");
 
 function mode(enabled, loaded = true) {
@@ -83,6 +84,28 @@ test("product links encode special characters in admin-entered slugs", () => {
   store.catalog = [{ ...catalog.products[0], slug: "new dress #1?" }];
   const html = render(Storefront, { collection: "new-in" });
   assert.ok(html.includes('href="/products/new%20dress%20%231%3F"'));
+});
+
+for (const slug of ["mens favourite", "new dress #1?", "தமிழ் ஆடை", "100% cotton", "mens%20favourite", "linen-shirt"]) {
+  test(`product route displays the saved admin product for slug ${JSON.stringify(slug)}`, async () => {
+    mode(true);
+    store.catalogLoading = false;
+    store.catalog = [
+      { ...catalog.products[0], id: "p-space", slug: "mens favourite", name: "Other Product" },
+      { ...catalog.products[0], id: "p-new", slug, name: "Admin Added Product" },
+    ].filter((product, index) => index !== 0 || slug !== "mens favourite");
+    const page = await ProductPage({ params: Promise.resolve({ slug: encodeURIComponent(slug) }) });
+    const html = renderToStaticMarkup(page);
+    assert.ok(html.includes("<h1>Admin Added Product</h1>"));
+    assert.ok(!html.includes("Product not found"));
+  });
+}
+
+test("malformed product route encoding does not crash the page", async () => {
+  mode(true);
+  store.catalogLoading = false;
+  const page = await ProductPage({ params: Promise.resolve({ slug: "%E0%A4%A" }) });
+  assert.ok(renderToStaticMarkup(page).includes("Product not found"));
 });
 
 test("GOD Button off removes homepage delivery benefits and footer entry points", () => {

@@ -10,6 +10,11 @@ export type Product = {
   description: string; material: string; fit: string; productType?: WomenProductType | "" | null; createdAt?: string | null;
 };
 
+export function decodeProductSlug(slug: string): string {
+  // Next.js route params are URL-encoded. Decode once to preserve literal % escapes in saved slugs.
+  try { return decodeURIComponent(slug); } catch { return slug; }
+}
+
 export function getProductImages(product: Pick<Product, "image" | "images">): ProductImage[] {
   const images = Array.isArray(product.images) ? product.images.filter(item => item && typeof item.url === "string" && item.url) : [];
   return images.length ? images.map(item => ({ url: item.url, label: item.label?.trim() || "Product view" })) : product.image ? [{ url: product.image, label: "Product view" }] : [];

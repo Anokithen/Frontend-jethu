@@ -177,6 +177,23 @@ test("return paths reject external destinations and accept internal query string
   assert.equal(data.safeReturnPath("/collections/checkout?from=bag"), "/collections/checkout?from=bag");
 });
 
+for (const slug of ["mens favourite", "new dress #1?", "தமிழ் ஆடை", "100% cotton", "mens%20favourite"]) {
+  test(`admin product details resolve the encoded slug ${JSON.stringify(slug)}`, async () => {
+    const product = { ...catalog.products[0], id: "p-admin", slug, name: "Saved Admin Product" };
+    const app = mount("app/admin/panel/products/[slug]/page.tsx", "default", {}, {
+      "next/navigation": { useParams: () => ({ slug: encodeURIComponent(slug) }) },
+      "@/components/store/store-context": { useStore: () => ({ catalog: [product], catalogLoading: false, catalogError: "" }) },
+      "@/components/store/product-gallery": { ProductGallery: () => null },
+      "@/lib/auth": { checkAdmin: async () => {} },
+    });
+    try {
+      await app.settle();
+      assert.ok(app.find(node => node.type === "h1" && node.props.children === product.name));
+      assert.ok(!app.find(node => node.type === "h1" && node.props.children === "Product not found"));
+    } finally { app.dispose(); }
+  });
+}
+
 test("newest and price sorting work without mutating the catalogue", () => {
   const products = [{ ...catalog.products[0], name: "Older", price: 500, createdAt: "2026-01-01T00:00:00Z" }, { ...catalog.products[1], name: "Newest", price: 100, createdAt: "2026-12-01T00:00:00Z" }];
   assert.equal(data.sortProducts(products, "Newest")[0].name, "Newest");

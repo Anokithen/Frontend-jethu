@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { checkAdmin } from "@/lib/auth";
 import { ProductGallery } from "@/components/store/product-gallery";
-import { money } from "@/lib/catalog";
+import { decodeProductSlug, money } from "@/lib/catalog";
 import { useStore } from "@/components/store/store-context";
 
 export default function AdminProductPage() {
@@ -16,7 +16,8 @@ export default function AdminProductPage() {
     checkAdmin().then(() => { if (active) setAccess("allowed"); }).catch(() => { if (active) setAccess("denied"); });
     return () => { active = false; };
   }, []);
-  const product = catalog.find(item => item.slug === slug);
+  const productSlug = decodeProductSlug(slug);
+  const product = catalog.find(item => item.slug === productSlug);
   if (access === "checking") return <main className="page-shell"><p role="status">Checking admin access…</p></main>;
   if (access === "denied") return <main className="page-shell"><h1>Admin sign in required</h1><Link href="/login">Sign in</Link></main>;
   if (catalogLoading) return <main className="page-shell"><p role="status">Loading product…</p></main>;
