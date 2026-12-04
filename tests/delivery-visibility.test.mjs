@@ -44,6 +44,46 @@ function mode(enabled, loaded = true) {
 }
 const render = (Component, props = {}) => renderToStaticMarkup(React.createElement(Component, props));
 
+test("new product URLs stay on the product page while the catalogue loads", () => {
+  mode(true);
+  store.catalogLoading = true;
+  const props = { productSlug: "admin-added-saree" };
+  const pending = render(Storefront, props);
+  assert.ok(pending.includes("Loading product…"));
+  assert.ok(!pending.includes("storefront-home"));
+  const product = { ...catalog.products[0], id: "p-new", slug: props.productSlug, name: "Admin Added Saree" };
+  store.catalog.push(product);
+  try {
+    const loaded = render(Storefront, props);
+    assert.ok(loaded.includes("<h1>Admin Added Saree</h1>"));
+    assert.ok(!loaded.includes("storefront-home"));
+  } finally {
+    store.catalog.pop();
+  }
+});
+
+test("missing products and failed catalogue requests never render the homepage", () => {
+  mode(true);
+  store.catalogLoading = false;
+  const props = { productSlug: "missing-product" };
+  const missing = render(Storefront, props);
+  assert.ok(missing.includes("Product not found"));
+  assert.ok(!missing.includes("storefront-home"));
+  store.catalogError = "Please reconnect and try again.";
+  const failed = render(Storefront, props);
+  assert.ok(failed.includes(store.catalogError));
+  assert.ok(failed.includes("TRY AGAIN"));
+  assert.ok(!failed.includes("Product not found"));
+  assert.ok(!failed.includes("storefront-home"));
+});
+
+test("product links encode special characters in admin-entered slugs", () => {
+  mode(true);
+  store.catalog = [{ ...catalog.products[0], slug: "new dress #1?" }];
+  const html = render(Storefront, { collection: "new-in" });
+  assert.ok(html.includes('href="/products/new%20dress%20%231%3F"'));
+});
+
 test("GOD Button off removes homepage delivery benefits and footer entry points", () => {
   mode(false);
   const html = render(Storefront);
