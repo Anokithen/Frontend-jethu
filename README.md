@@ -65,7 +65,7 @@ If this execution environment blocks Turbopack’s subprocess ports, `npm run bu
 
 ## Homepage slideshow
 
-Published homepage photos fill the entire image area edge to edge using a top-centered cover crop. Portrait photos are cropped to fit the banner while keeping the top of the image visible. Standard Cloudinary uploads have white padding trimmed at delivery time; the stored photo and published URL stay intact. If trimming is unavailable, the slideshow retries the original image. The built-in default banner keeps its original cover layout.
+Published homepage photos fill the entire image area edge to edge using a top-centered cover crop. Portrait photos are cropped to fit the banner while keeping the top of the image visible. Standard Cloudinary uploads have uniform border padding trimmed at delivery time; the stored photo and published URL stay intact. If trimming is unavailable, the slideshow retries the original image. The built-in default banner keeps its original cover layout.
 
 In **Admin dashboard → Everyday Edit homepage slideshow**, select **Add images** to choose multiple JPEG, PNG, or WebP files (up to 10 images, 8 MB each). The preview editor lets you scroll through the image strip or use **Previous / Next**. Each image keeps its own crop settings. Choose original proportions, portrait, landscape, square or mobile portrait; zoom and drag, use the position sliders, or focus the crop and use arrow keys (Shift for larger steps). Desktop/mobile previews show approximate responsive framing. Select **Use images** to upload the prepared crops.
 

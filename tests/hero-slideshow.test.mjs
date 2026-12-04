@@ -147,7 +147,7 @@ test("published photos use one border-trimmed image with top-aligned framing", (
   const original = "https://res.cloudinary.com/shop/image/upload/v123/homepage/photo.webp";
   const app = mount([original]);
   try {
-    const expected = original.replace("/upload/", "/upload/e_trim:10:white/");
+    const expected = original.replace("/upload/", "/upload/e_trim:10/");
     assert.equal(app.current().src, expected);
     assert.equal(app.backgrounds().length, 0);
     assert.equal(app.current().style.objectPosition, "center top");
