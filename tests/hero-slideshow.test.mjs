@@ -166,3 +166,21 @@ test("external and already-transformed image URLs keep their original delivery s
   const app = mount([]);
   try { assert.equal(app.backgrounds().length, 0); } finally { app.dispose(); }
 });
+
+test("horizontal swipes and keyboard arrows navigate while vertical gestures scroll", () => {
+  const app = mount();
+  try {
+    const pointer = { pointerType: "touch", pointerId: 1, isPrimary: true, clientX: 150, clientY: 100, target: { closest: () => null } };
+    app.root().onPointerDown(pointer);
+    app.root().onPointerUp({ ...pointer, clientX: 90, clientY: 200 });
+    app.render();
+    assert.equal(app.current().src, "first.jpg");
+    app.root().onPointerDown(pointer);
+    app.root().onPointerUp({ ...pointer, clientX: 60 });
+    app.render();
+    assert.equal(app.current().src, "second.jpg");
+    app.root().onKeyDown({ key: "ArrowLeft", preventDefault() {} });
+    app.render();
+    assert.equal(app.current().src, "first.jpg");
+  } finally { app.dispose(); }
+});

@@ -1,4 +1,4 @@
-.slideshow { position: absolute; inset: 0; background: #15130e; isolation: isolate; overflow: hidden; }
+.slideshow { position: absolute; inset: 0; background: #15130e; isolation: isolate; touch-action: pan-y pinch-zoom; overflow: hidden; }
 .slideshow .image { object-fit: cover; object-position: center 35%; }
 .slideshow > span { position: absolute; bottom: 20px; right: 24px; color: white; font-size: 12px; letter-spacing: .14em; text-shadow: 0 2px 8px #000b; }
 .slide { position: absolute; inset: 0; opacity: 0; transition: opacity 250ms ease; pointer-events: none; }

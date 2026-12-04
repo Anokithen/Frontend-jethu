@@ -20,6 +20,7 @@ export function HeroSlideshow({ images }: { images: string[] }) {
   const [pageVisible, setPageVisible] = useState(true);
   const [inView, setInView] = useState(false);
   const regionRef = useRef<HTMLDivElement>(null);
+  const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
   const available = images.filter(url => !failed.has(url));
   const slides = available.length ? available : [DEFAULT_HERO_IMAGE_URL];
   const index = cycle % slides.length;
@@ -58,7 +59,29 @@ export function HeroSlideshow({ images }: { images: string[] }) {
   }
 
   return (
-    <div ref={regionRef} className={styles.slideshow} role="region" aria-roledescription="carousel" aria-label="The Everyday Edit" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setPaused(true)}>
+    <div ref={regionRef} className={styles.slideshow} role="region" aria-roledescription="carousel" aria-label="The Everyday Edit" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setPaused(true)}
+      onKeyDown={event => {
+        if (slides.length < 2 || event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        changeSlide(event.key === "ArrowLeft" ? -1 : 1);
+      }}
+      onPointerDown={event => {
+        swipe.current = null;
+        if (slides.length < 2 || event.pointerType === "mouse" || !event.isPrimary) return;
+        if ((event.target as Element).closest("button")) return;
+        swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      }}
+      onPointerUp={event => {
+        const start = swipe.current;
+        swipe.current = null;
+        if (!start || start.id !== event.pointerId) return;
+        const dx = event.clientX - start.x;
+        const dy = event.clientY - start.y;
+        if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy)) changeSlide(dx < 0 ? 1 : -1);
+      }}
+      onPointerCancel={() => { swipe.current = null; }}
+    >
       {slides.map((url, position) => {
         if (!(position === index || loaded.has(url) || (position === (index + 1) % slides.length && loaded.has(slides[index])))) return null;
         const src = originalSources.has(url) ? url : heroImageSource(url);
