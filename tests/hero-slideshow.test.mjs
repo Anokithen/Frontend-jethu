@@ -184,3 +184,9 @@ test("horizontal swipes and keyboard arrows navigate while vertical gestures scr
     assert.equal(app.current().src, "first.jpg");
   } finally { app.dispose(); }
 });
+
+test("publishing an editor crop preserves its framing, including intentional padding", () => {
+  const src = "https://res.cloudinary.com/shop/image/upload/v123/homepage/photo.webp";
+  const app = mount([heroImages.savedHeroCrop(src)]);
+  try { assert.equal(app.current().src, src); } finally { app.dispose(); }
+});

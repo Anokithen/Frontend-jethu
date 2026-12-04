@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { clamp, cropBackground, cropRect, exportCrop, fitCropZoom, initialCrop, loadCropImage, MIN_CROP_ZOOM, MAX_CROP_ZOOM, type CropSettings } from "@/lib/image-crop";
+import { heroImageSource } from "@/lib/hero-image";
 import { ImagePlacementPreview } from "./image-placement-preview";
 import styles from "./image-editor.module.css";
 
@@ -9,6 +10,13 @@ export type EditorImage = { name: string; file?: File; url?: string };
 export type EditedImage = { index: number; file: File };
 type Props = { images: EditorImage[]; initialIndex?: number; includeAll?: boolean; target: "homepage" | "product"; onSave: (images: EditedImage[]) => void; onClose: () => void };
 const views = [{ label: "Desktop", width: 1440 }, { label: "Tablet", width: 900 }, { label: "Mobile", width: 390 }];
+
+async function loadEditorPhoto(src: string, target: Props["target"]) {
+  const displaySrc = target === "homepage" ? heroImageSource(src) : src;
+  if (displaySrc === src) return loadCropImage(src);
+  try { return await loadCropImage(displaySrc); }
+  catch { return loadCropImage(src); }
+}
 
 export function ImageEditor({ images, initialIndex = 0, includeAll = false, target, onSave, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -73,10 +81,10 @@ export function ImageEditor({ images, initialIndex = 0, includeAll = false, targ
     Promise.resolve().then(() => {
       if (cancelled) return;
       setError("");
-      return loadCropImage(src).then(result => { if (!cancelled) setLoaded({ src, image: result }); });
+      return loadEditorPhoto(src, target).then(result => { if (!cancelled) setLoaded({ src, image: result }); });
     }).catch(reason => { if (!cancelled) setError(reason instanceof Error ? reason.message : "Could not load image."); });
     return () => { cancelled = true; };
-  }, [src, retry]);
+  }, [src, retry, target]);
 
   useEffect(() => {
     stripRef.current?.querySelector<HTMLButtonElement>(`button[data-index="${index}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -100,7 +108,7 @@ export function ImageEditor({ images, initialIndex = 0, includeAll = false, targ
       const indexes = includeAll ? images.map((_, position) => position) : [...new Set([...Object.keys(settings).map(Number), index])].sort((a, b) => a - b);
       const results: EditedImage[] = [];
       for (const position of indexes) {
-        const source = position === index ? image : await loadCropImage(sources[position]);
+        const source = position === index ? image : await loadEditorPhoto(sources[position], target);
         if (!active.current) return;
         const file = await exportCrop(source, settings[position] ?? initial, images[position].name);
         if (!active.current) return;

@@ -171,3 +171,11 @@ test("zoomed-out export saves the visible background and places the complete ima
   assert.deepEqual(calls[0], ["fill", "#e0c9a0", 0, 0, 600, 800]);
   assert.deepEqual(calls[1], ["draw", image, 0, 0, 300, 400, 150, 200, 300, 400]);
 });
+
+test("homepage previews anchor a tall saved crop to the top on wider screens", () => {
+  const crop = { x: 100, y: 80, width: 600, height: 900 };
+  const desktop = displayCropRect(crop, 1.5, 0);
+  assert.equal(desktop.y, 80);
+  assert.equal(desktop.height, 400);
+  assert.equal(desktop.x, 100);
+});

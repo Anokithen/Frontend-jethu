@@ -71,7 +71,7 @@ function editorHarness(target, dimensions = { naturalWidth: 4000, naturalHeight:
     return [node, ...nodes(node.props?.children)];
   }
   return {
-    async ready() { render(); render(); await Promise.resolve(); render(); },
+    async ready() { render(); render(); await new Promise(resolve => setImmediate(resolve)); render(); },
     render,
     find: predicate => nodes(tree).find(predicate),
     previews: () => nodes(tree).filter(node => node.type === preview.ImagePlacementPreview),
@@ -204,6 +204,7 @@ const preview = load("components/store/image-placement-preview.tsx", {
   "./hero-slideshow.module.css": {},
 });
 const editorDependencies = {
+  "@/lib/hero-image": load("lib/hero-image.ts"),
   "@/lib/image-crop": cropApi,
   "./image-placement-preview": preview,
   "./image-editor.module.css": {},

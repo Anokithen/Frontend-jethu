@@ -27,7 +27,7 @@ export function ImagePlacementPreview({ target, image, crop, background = CROP_B
   const [size, setSize] = useState({ width: 600, height: 420, layoutHeight: 900, frameWidth: 0, frameHeight: 0 });
   const layoutWidth = target === "homepage" ? viewportWidth : 280;
   const scale = Math.max(.01, Math.min((size.width - 24) / layoutWidth, (size.height - 24) / size.layoutHeight));
-  const visible = crop && size.frameWidth > 0 && size.frameHeight > 0 ? displayCropRect(crop, size.frameWidth / size.frameHeight) : crop;
+  const visible = crop && size.frameWidth > 0 && size.frameHeight > 0 ? displayCropRect(crop, size.frameWidth / size.frameHeight, target === "homepage" ? 0 : 50) : crop;
 
   useEffect(() => {
     const observer = new ResizeObserver(entries => {

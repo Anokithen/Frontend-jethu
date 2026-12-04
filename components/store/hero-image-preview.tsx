@@ -2,8 +2,12 @@
 
 import { useCallback, useState } from "react";
 
+import { heroImageSource } from "@/lib/hero-image";
+
 export function HeroImagePreview({ src, busyLabel }: { src: string; busyLabel?: string }) {
   const [imageStatus, setImageStatus] = useState<"loading" | "loaded" | "error">("loading");
+  const [original, setOriginal] = useState(false);
+  const displaySrc = original ? src : heroImageSource(src);
   const loading = Boolean(busyLabel) || imageStatus === "loading";
   const imageRef = useCallback((image: HTMLImageElement | null) => {
     // Cached images may finish before React attaches the load handler.
@@ -15,11 +19,14 @@ export function HeroImagePreview({ src, busyLabel }: { src: string; busyLabel?: 
       <img
         ref={imageRef}
         className="admin-preview"
-        src={src}
+        src={displaySrc}
         alt="Everyday Edit homepage image preview"
         aria-hidden={loading || imageStatus === "error"}
         onLoad={() => setImageStatus("loaded")}
-        onError={() => setImageStatus("error")}
+        onError={() => {
+          if (displaySrc !== src) setOriginal(true);
+          else setImageStatus("error");
+        }}
       />
       {loading && <>
         <div className="hero-preview-skeleton" aria-hidden="true">

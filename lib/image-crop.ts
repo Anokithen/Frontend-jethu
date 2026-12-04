@@ -26,8 +26,8 @@ export function cropRect(width: number, height: number, settings: CropSettings):
 
 // Match object-fit: cover and object-position: center on the exported crop.
 // Work in source pixels so previews never require an asynchronous canvas export.
-export function displayCropRect(crop: CropRect, ratio: number): CropRect {
-  const visible = cropRect(crop.width, crop.height, initialCrop(ratio));
+export function displayCropRect(crop: CropRect, ratio: number, verticalPosition = 50): CropRect {
+  const visible = cropRect(crop.width, crop.height, { ...initialCrop(ratio), y: verticalPosition });
   return { ...visible, x: crop.x + visible.x, y: crop.y + visible.y };
 }
 
