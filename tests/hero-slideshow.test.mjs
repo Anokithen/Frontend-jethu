@@ -143,19 +143,17 @@ test("single-image and default-image heroes have no navigation controls or timer
   }
 });
 
-test("published photos use a border-trimmed foreground and matching decorative background", () => {
+test("published photos use one border-trimmed image with top-aligned framing", () => {
   const original = "https://res.cloudinary.com/shop/image/upload/v123/homepage/photo.webp";
   const app = mount([original]);
   try {
     const expected = original.replace("/upload/", "/upload/e_trim:10:white/");
     assert.equal(app.current().src, expected);
-    assert.equal(app.backgrounds().length, 1);
-    assert.equal(app.backgrounds()[0].props.src, expected);
-    assert.equal(app.backgrounds()[0].props["aria-hidden"], "true");
-    assert.equal(app.backgrounds()[0].props.sizes, app.current().sizes);
+    assert.equal(app.backgrounds().length, 0);
+    assert.equal(app.current().style.objectPosition, "center top");
     app.current().onError(); app.render();
     assert.equal(app.current().src, original);
-    assert.equal(app.backgrounds()[0].props.src, original);
+    assert.equal(app.backgrounds().length, 0);
   } finally { app.dispose(); }
 });
 

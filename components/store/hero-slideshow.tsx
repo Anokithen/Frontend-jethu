@@ -71,8 +71,7 @@ export function HeroSlideshow({ images }: { images: string[] }) {
           unoptimized: !/^https:\/\/(images\.unsplash\.com|res\.cloudinary\.com)\//.test(src),
         };
         return <div key={url} className={`${styles.slide} ${position === index ? styles.active : ""}`}>
-          {images.length > 0 && <Image {...imageProps} className={styles.background} alt="" aria-hidden="true"/>}
-          <Image {...imageProps} className={`${styles.image} ${images.length ? styles.foreground : ""}`}
+          <Image {...imageProps} className={styles.image} style={images.length ? { objectPosition: "center top" } : undefined}
             alt={`The Everyday Edit — image ${position + 1} of ${slides.length}`} aria-hidden={position !== index}
             ref={image => { if (image?.complete && image.naturalWidth) imageLoaded(url); }}
             onLoad={() => imageLoaded(url)}

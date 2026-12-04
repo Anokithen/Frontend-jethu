@@ -3,8 +3,6 @@
 .slideshow > span { position: absolute; bottom: 20px; right: 24px; color: white; font-size: 12px; letter-spacing: .14em; text-shadow: 0 2px 8px #000b; }
 .slide { position: absolute; inset: 0; opacity: 0; transition: opacity 250ms ease; pointer-events: none; }
 .slide.active { opacity: 1; }
-.slideshow .background { object-fit: cover; object-position: center; filter: blur(28px) brightness(.6); transform: scale(1.1); }
-.slideshow .foreground { object-fit: contain; object-position: center; }
 .controls { position: absolute; z-index: 2; inset: 0; padding: 22px; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
 .arrow { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; padding: 0; color: white; background: #0007; border: 1px solid #ffffff80; border-radius: 50%; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
 .arrow svg { width: 24px; height: 24px; }
