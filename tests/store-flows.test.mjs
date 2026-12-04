@@ -173,7 +173,7 @@ test("admin edits and deletes persisted products regardless of their ID format",
 });
 
 for (const editing of [false, true]) {
-  for (const sizes of [["8", "10", "12", "14", "16"], ["8-12", "12-16"]]) {
+  for (const sizes of [["7", "9", "11.5"], ["7-11", "13-17"]]) {
     test(`admin can ${editing ? "edit" : "create"} a product with sizes ${sizes.join(", ")}`, async () => {
       let saved;
       const product = { ...catalog.products[0] };
@@ -199,15 +199,42 @@ for (const editing of [false, true]) {
           app.find(node => node.props?.onBusyChange && node.props?.onChange).props.onChange([{ url: product.image, label: "Front" }]);
           app.render();
         }
-        app.find(node => node.type === "select" && node.props["aria-label"] === "Size presets").props.onChange({ target: { value: sizes.join(", ") } });
+        const range = sizes[0].includes("-");
+        app.find(node => node.type === "select" && node.props["aria-label"] === "Number format").props.onChange({ target: { value: range ? "range" : "number" } });
         app.render();
-        for (const size of sizes) assert.ok(app.find(node => node.type === "span" && node.props.children === size));
+        assert.ok(!app.find(node => node.props?.["aria-label"] === "Size presets"));
+        if (!editing) assert.ok(app.find(node => node.type === "input" && node.props["aria-describedby"] === "product-sizes-help" && node.props.value === ""));
+        for (const size of sizes) {
+          const [first, last] = size.split("-");
+          app.find(node => node.type === "input" && node.props["aria-label"] === (range ? "From size" : "Size number")).props.onChange({ target: { value: first } });
+          app.render();
+          if (range) {
+            app.find(node => node.type === "input" && node.props["aria-label"] === "To size").props.onChange({ target: { value: String(Number(first) - 1) } });
+            app.render();
+            app.find(node => node.type === "button" && node.props.children === "Add size").props.onClick();
+            app.render();
+            assert.ok(app.find(node => node.props?.role === "alert" && node.props.children.includes("greater than")));
+            app.find(node => node.type === "input" && node.props["aria-label"] === "To size").props.onChange({ target: { value: last } });
+            app.render();
+          }
+          await form(app).props.onSubmit({ preventDefault() {} });
+          app.render();
+          assert.equal(saved, undefined, "A pending size must not be silently omitted when saving.");
+          app.find(node => node.type === "button" && node.props.children === "Add size").props.onClick();
+          app.render();
+          assert.ok(app.find(node => node.type === "button" && node.props["aria-label"] === `Remove size ${size}`));
+        }
+        const expected = [...(editing ? product.sizes : []), ...sizes];
+        app.find(node => node.type === "button" && node.props["aria-label"] === `Remove size ${sizes[0]}`).props.onClick();
+        app.render();
+        assert.ok(!app.find(node => node.type === "button" && node.props["aria-label"] === `Remove size ${sizes[0]}`));
+        expected.splice(expected.indexOf(sizes[0]), 1);
         await form(app).props.onSubmit({ preventDefault() {} });
-        assert.deepEqual(Array.from(saved.sizes), sizes);
+        assert.deepEqual(Array.from(saved.sizes), expected);
         app.render();
         app.find(node => node.type === "button" && node.props.children === "EDIT").props.onClick();
         app.render();
-        assert.ok(app.find(node => node.type === "input" && node.props.value === sizes.join(", ")));
+        assert.ok(app.find(node => node.type === "input" && node.props.value === expected.join(", ")));
       } finally { app.dispose(); }
     });
   }

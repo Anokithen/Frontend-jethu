@@ -14,7 +14,7 @@ Use `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build -- --web
 
 ## Product sizes
 
-In **Admin → Product catalogue → Add product / Edit**, **Available sizes** offers letter, number (`8, 10, 12, 14, 16`) and range (`8-12, 12-16`) presets. Selecting a preset replaces the size list; edit the comma-separated values to match the product. The preview shows the options customers will see. You can mix formats, and a range such as `8-12` remains one selectable size on product pages and catalogue cards. Existing products can be edited to use these sizes without a backend migration.
+In **Admin → Product catalogue → Add product / Edit**, **Available sizes** lets you enter any size number and click **Add size**. Choose **Number range** to enter a start and end, such as `8` and `12`, adding `8-12` as one selectable size. New products start with an empty size list. Additions keep the existing sizes; remove individual sizes with their × buttons or edit the comma-separated list to enter letters, numbers or ranges directly. The preview shows the options customers will see. Existing products keep their saved sizes, and no backend migration is required.
 
 ## Product photo galleries
 

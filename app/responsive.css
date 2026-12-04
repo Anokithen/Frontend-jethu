@@ -7,7 +7,9 @@ body { overflow-x: visible; font-size: 16px; line-height: 1.5; }
 .product-sizes-field p { margin: 12px 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
 .product-sizes-preview { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
 .product-sizes-preview > span:first-child { color: var(--muted); margin-right: 4px; }
-.product-size-chip { padding: 8px 12px; border: 1px solid var(--line); color: var(--ink); overflow-wrap: anywhere; }
+.product-size-add { align-self: end; min-height: 46px; }
+.product-size-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px 4px 12px; border: 1px solid var(--line); color: var(--ink); overflow-wrap: anywhere; }
+.product-size-chip button { min-width: 36px; min-height: 36px; border: 0; background: transparent; color: var(--muted); font-size: 20px; }
 main, section, article, form, header, footer, nav, .form-grid > *, .bag-layout > *, .detail-layout > * { min-width: 0; }
 h1, h2, h3, p, dt, dd, .admin-record > *, .profile-toolbar > * { overflow-wrap: anywhere; }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
