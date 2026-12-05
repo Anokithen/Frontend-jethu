@@ -191,12 +191,20 @@ test("the real store provider starts with delivery hidden before its settings re
   assert.equal(snapshot.deliveryDetailsEnabled, false);
 });
 
+test("category pages omit the filter and sort toolbar", () => {
+  mode(true);
+  for (const collection of ["kids", "men", "women", "accessories"]) {
+    const html = render(Storefront, { collection });
+    assert.ok(!html.includes("collection-toolbar"), collection);
+  }
+});
+
 test("hidden prices also hide quick add, price filters and price sort choices", () => {
   mode(false);
-  const hidden = render(Storefront, { collection: "women" });
+  const hidden = render(Storefront, { collection: "new-in" });
   for (const text of ["MAX PRICE", "Price: Low to High", "Price: High to Low", "QUICK ADD"]) assert.ok(!hidden.includes(text), text);
   mode(true);
-  const shown = render(Storefront, { collection: "women" });
+  const shown = render(Storefront, { collection: "new-in" });
   for (const text of ["MAX PRICE", "Price: Low to High", "Price: High to Low", "QUICK ADD"]) assert.ok(shown.includes(text), text);
 });
 
