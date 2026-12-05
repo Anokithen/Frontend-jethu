@@ -191,11 +191,21 @@ test("the real store provider starts with delivery hidden before its settings re
   assert.equal(snapshot.deliveryDetailsEnabled, false);
 });
 
-test("category pages omit the filter and sort toolbar", () => {
+test("kids and accessories omit the filter and sort toolbar", () => {
   mode(true);
-  for (const collection of ["kids", "men", "women", "accessories"]) {
+  for (const collection of ["kids", "accessories"]) {
     const html = render(Storefront, { collection });
     assert.ok(!html.includes("collection-toolbar"), collection);
+  }
+});
+
+test("women and men have clothing types and featured sorting", () => {
+  mode(true);
+  for (const [collection, types] of [["women", catalog.womenProductTypes], ["men", catalog.menProductTypes]]) {
+    const html = render(Storefront, { collection });
+    for (const text of ["All clothing types", "Featured", ...types]) assert.ok(html.includes(text), text);
+    assert.ok(!html.includes("MAX PRICE"));
+    assert.ok(!html.includes("Filter category"));
   }
 });
 

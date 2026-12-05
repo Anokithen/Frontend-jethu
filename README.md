@@ -32,13 +32,13 @@ The admin dashboard's **GOD Button** controls product prices, checkout, and deli
 
 Delivery content stays hidden until the store setting has loaded, including in the installed PWA. Changes use the existing storefront settings refresh on navigation, focus and reconnect. No backend migration or additional toggle is required.
 
-## Women's clothing types
+## Clothing types
 
-The Women collection includes a **Clothing type** filter: Saree, Top, Salwar, Modern Dress, Frock, Skirt, Blouses, T-shirt and Jeans. **All clothing types** includes existing products without a classification. The type filter combines with price and sorting controls.
+Women and Men have a **Clothing type** filter and a sort menu that defaults to **Featured**. Women offers Saree, Top, Salwar, Modern Dress, Frock, Skirt, Blouses, T-shirt and Jeans. Men offers Shirt and T-shirt. **All clothing types** includes products without an assigned type.
 
-In **Admin → Product catalogue → Add product / Edit**, choosing **Women** shows a required clothing type selector. Changing to another category clears the women's type. Saved types appear in the admin catalogue and product details. Edit existing women's products to assign their type; existing records are not automatically classified.
+In **Admin → Product catalogue**, select a category to see its clothing types. Women requires a type. Men allows an empty type for existing and new products.
 
-Deploy the matching backend first and run `flask --app run.py db upgrade` to apply `0007_product_type`, then deploy the frontend. The API persists `productType` with each product and validates the nine choices. There is no new environment configuration.
+Deploy the matching backend before the frontend. Both categories use the existing `productType` field from migration `0007_product_type`.
 
 ## Progressive web app
 
