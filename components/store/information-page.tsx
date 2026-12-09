@@ -12,7 +12,7 @@ const copy: Record<string, { title: string; body: ReactNode; deliveryBody?: stri
     title: "About Us – Jethu Fashion",
     body: <>
       <p>Welcome to <strong>Jethu Fashion</strong>, one of the best fashion and clothing stores in Vavuniya, Sri Lanka! We offer a wide collection of stylish, trendy, and high-quality clothing for everyone, regardless of age or gender. From everyday casual wear to fashionable outfits for special occasions, we aim to bring you the latest styles at affordable prices. At Jethu Fashion, customer satisfaction, quality, and style are our top priorities. Visit us and discover the perfect outfit that matches your style!</p>
-      <p><strong>Our Location:</strong><br/>No. 24, Kalikovil Road, Kurumankadu, Vavuniya, Sri Lanka.</p>
+      <p><strong>Our Location:</strong><br/><a className="underline underline-offset-4" href="https://maps.google.com/?q=No.+24,+Kalikovil+Road,+Kurumankadu,+Vavuniya,+Sri+Lanka" target="_blank" rel="noopener noreferrer">No. 24, Kalikovil Road, Kurumankadu, Vavuniya, Sri Lanka.</a></p>
       <p>
         <strong>Contact Us:</strong><br/>
         <a className="underline underline-offset-4" href="tel:+94770268143">077 026 8143</a><br/>
