@@ -176,25 +176,40 @@ for (const editing of [false, true]) {
   for (const sizes of [["7", "9", "11.5"], ["7-11", "13-17"]]) {
     test(`admin can ${editing ? "edit" : "create"} a product with sizes ${sizes.join(", ")}`, async () => {
       let saved;
+      let rejectedSlug = false;
+      class ApiError extends Error {
+        code = "slug_exists";
+      }
       const product = { ...catalog.products[0] };
       const store = {
         catalog: editing ? [product] : [],
         addProduct(value) { store.catalog = [value]; },
         updateProduct(value) { store.catalog = [value]; },
       };
-      const persist = async value => { saved = { ...value, id: editing ? product.id : "p-saved" }; return saved; };
+      const persist = async value => {
+        if (!editing && !rejectedSlug) {
+          rejectedSlug = true;
+          throw new ApiError("A product with this slug already exists.");
+        }
+        saved = { ...value, id: editing ? product.id : "p-saved" };
+        return saved;
+      };
       const app = mount("components/store/account-admin.tsx", "AdminProductCatalogPage", {}, {
         "./store-context": { useStore: () => store },
-        "@/lib/auth": { checkAdmin: async () => {}, createCatalogProduct: persist, updateCatalogProduct: persist },
+        "@/lib/auth": { ApiError, checkAdmin: async () => {}, createCatalogProduct: persist, updateCatalogProduct: persist },
       });
       try {
         await app.settle();
+        if (!editing) {
+          app.find(node => node.props?.["aria-label"] === "Filter product category").props.onChange({ target: { value: "Women" } });
+          app.render();
+        }
         app.find(node => node.type === "button" && node.props.children === (editing ? "EDIT" : "+ ADD PRODUCT")).props.onClick();
         app.render();
         if (!editing) {
           app.find(node => node.type === "input" && node.props.maxLength === 160).props.onChange({ target: { value: "Numeric Size Shirt" } });
           app.render();
-          app.find(node => node.type === "select" && node.props.value === "Women").props.onChange({ target: { value: "Men" } });
+          app.find(node => node.type === "select" && node.props.value === "Women" && !node.props["aria-label"]).props.onChange({ target: { value: "Men" } });
           app.render();
           app.find(node => node.props?.onBusyChange && node.props?.onChange).props.onChange([{ url: product.image, label: "Front" }]);
           app.render();
@@ -230,6 +245,15 @@ for (const editing of [false, true]) {
         assert.ok(!app.find(node => node.type === "button" && node.props["aria-label"] === `Remove size ${sizes[0]}`));
         expected.splice(expected.indexOf(sizes[0]), 1);
         await form(app).props.onSubmit({ preventDefault() {} });
+        if (!editing) {
+          app.render();
+          assert.match(app.find(node => node.props?.role === "alert").props.children, /numeric-size-shirt.*already in use/);
+          assert.equal(saved, undefined);
+          app.all(node => node.type === "input" && node.props.maxLength === 160)[1].props.onChange({ target: { value: "another-shirt" } });
+          app.render();
+          await form(app).props.onSubmit({ preventDefault() {} });
+          assert.equal(saved.slug, "another-shirt");
+        }
         assert.deepEqual(Array.from(saved.sizes), expected);
         app.render();
         app.find(node => node.type === "button" && node.props.children === "EDIT").props.onClick();
