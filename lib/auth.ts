@@ -102,7 +102,7 @@ export async function listProducts() {
   const result = await request("/products");
   return result.products as Product[];
 }
-export async function createCatalogProduct(product: Product) {
+export async function createCatalogProduct(product: Omit<Product, "id">) {
   const result = await request("/products", { method: "POST", body: JSON.stringify(product) });
   return result.product as Product;
 }

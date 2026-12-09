@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { getProductImages, money, menProductTypes, womenProductTypes, type WomenProductType, type Product } from "@/lib/catalog";
+import { appendProductImageUrl, getProductImages, money, menProductTypes, womenProductTypes, type WomenProductType, type Product } from "@/lib/catalog";
 import { useStore } from "./store-context";
 import { HeroImageSettings } from "./hero-image-settings";
 import { ImageUploadField } from "./image-upload-field";
@@ -96,7 +96,8 @@ export function AdminAccountsPage() {
   return <main className="page-shell admin-page"><p className="eyebrow">JETHU FASHION · ADMIN</p><h1>CUSTOMER ACCOUNTS</h1><p className="local-note">Review each customer’s saved wishlist and order history. Account suspension immediately revokes existing sessions.</p><div className="admin-toolbar"><h2>{users.length} ACCOUNTS</h2><Link className="button outline" href="/admin/panel">BACK TO DASHBOARD</Link></div>{notice&&<p className="admin-notice" role="status">{notice}</p>}<div className="account-admin-list">{users.map(user=><article className="profile-card account-admin-card" key={user.id}><div className="account-admin-heading"><div><h2>{user.name}</h2><p>{user.email}</p><p>Mobile: {user.phone || "Not provided"}</p><small>{user.role} · Joined {user.created_at?new Date(user.created_at).toLocaleDateString():"date unavailable"} · {user.is_banned?"Suspended":"Active"}</small></div><div className="account-admin-actions"><button className="button outline" onClick={()=>void showActivity(user.id)}>{selected===user.id?"HIDE ACTIVITY":"VIEW ACTIVITY"}</button>{user.role!=="admin"&&<button className={user.is_banned?"button dark":"button danger"} onClick={()=>void toggleBan(user)}>{user.is_banned?"RESTORE ACCESS":"SUSPEND ACCOUNT"}</button>}</div></div>{selected===user.id&&<div className="account-activity">{!activity[user.id]?activityErrors[user.id]?<p role="alert">{activityErrors[user.id]} <button className="text-button" onClick={()=>void showActivity(user.id,true)}>Try again</button></p>:<p>Loading account activity…</p>:<><section><h3>WISHLIST · {activity[user.id].wishlist.length}</h3>{activity[user.id].wishlist.length?<div className="account-wishlist-grid">{activity[user.id].wishlist.map((product,index)=><div className="account-wishlist-item" key={String(product.id||index)}>{product.image&&<img src={product.image} alt=""/>}<span>{product.name||"Saved product"}</span></div>)}</div>:<p>No saved wishlist items.</p>}</section><section><h3>ORDER HISTORY · {activity[user.id].orders.length}</h3>{activity[user.id].orders.length?activity[user.id].orders.map(order=><div className="admin-record" key={order.id}><b>{order.id}</b><span>{new Date(order.created).toLocaleDateString()}</span><span>{order.lines.map(line=>`${line.name}${line.size?` · ${line.size}`:""} × ${line.quantity}`).join(" · ")}</span><strong>{money(order.total)}</strong></div>):<p>No purchases recorded.</p>}</section></>}</div>}</article>)}</div>{!users.length&&<p>No accounts yet.</p>}<p className="admin-access"><Link href="/">Back to home</Link></p></main>;
 }
 
-const blank = (): Omit<Product,"id"> => ({ slug:"", name:"", category:"Women", productType:"", price:0, image:"", images:[], color:"#c9ad6a", colorName:"Gold", sizes:[], isNew:true, description:"", material:"", fit:"Regular" });
+type ProductDraft = Omit<Product, "id" | "price"> & { price: string };
+const blank = (): ProductDraft => ({ slug:"", name:"", category:"Women", productType:"", price:"0", image:"", images:[], color:"#c9ad6a", colorName:"Gold", sizes:[], isNew:true, description:"", material:"", fit:"Regular" });
 export function AdminPage() {
   const { catalog, settingsLoaded, pricesCheckoutEnabled, setPricesCheckoutEnabled } = useStore();
   const [access, setAccess] = useState<"checking"|"allowed"|"denied">("checking");
@@ -114,7 +115,8 @@ export function AdminProductCatalogPage() {
   const [category, setCategory] = useState("All categories");
   const [editing, setEditing] = useState<Product | null>(null);
   const [formOpen, setFormOpen] = useState(false);
-  const [form, setForm] = useState<Omit<Product, "id">>(blank());
+  const [form, setForm] = useState<ProductDraft>(blank);
+  const [draftPhotoUrl, setDraftPhotoUrl] = useState("");
   const [sizesDraft, setSizesDraft] = useState("");
   const sizes = useMemo(() => [...new Set(sizesDraft.split(",").map(size => size.trim()).filter(Boolean))], [sizesDraft]);
   const [sizeEntryType, setSizeEntryType] = useState("number");
@@ -124,6 +126,7 @@ export function AdminProductCatalogPage() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [imageBusy, setImageBusy] = useState(false);
+  const saving = useRef(false);
   const filteredCatalog = catalogLoading || catalogError ? [] : category === "All categories" ? catalog : catalog.filter(product => product.category === category);
 
   useEffect(() => {
@@ -133,8 +136,9 @@ export function AdminProductCatalogPage() {
   function start(product?: Product) {
     if (busy || imageBusy) return;
     setEditing(product || null);
-    setForm(product ? { ...product, sizes: [...product.sizes], images: getProductImages(product) } : blank());
-    setSizesDraft((product?.sizes || blank().sizes).join(", "));
+    setForm(product ? { ...product, price: String(product.price), images: getProductImages(product) } : blank());
+    setDraftPhotoUrl("");
+    setSizesDraft(product?.sizes.join(", ") ?? "");
     setSizeEntryType("number");
     setSizeNumber("");
     setSizeRangeEnd("");
@@ -143,24 +147,38 @@ export function AdminProductCatalogPage() {
     setNotice("");
   }
 
-  function addSize() {
-    if (busy || imageBusy) return;
+  function updateDraft(changes: Partial<ProductDraft>) {
+    setForm(current => ({ ...current, ...changes }));
+  }
+
+  function pendingSize() {
     const first = sizeNumber.trim();
     const last = sizeRangeEnd.trim();
+    if (!first && !last) return null;
     const validNumber = (value: string) => /^\d+(?:\.\d+)?$/.test(value) && Number.isFinite(Number(value));
     if (!validNumber(first) || (sizeEntryType === "range" && !validNumber(last))) {
-      setSizeNotice(sizeEntryType === "range" ? "Enter both numbers for the range." : "Enter a size number.");
-      return;
+      throw new Error(sizeEntryType === "range" ? "Enter both numbers for the range." : "Enter a valid size number.");
     }
-    if (sizeEntryType === "range" && Number(last) <= Number(first)) { setSizeNotice("The end size must be greater than the start size."); return; }
+    if (sizeEntryType === "range" && Number(last) <= Number(first)) throw new Error("The end size must be greater than the start size.");
     const size = sizeEntryType === "range" ? `${first}-${last}` : first;
-    if (size.length > 30) { setSizeNotice("A size can contain up to 30 characters."); return; }
-    if (sizes.includes(size)) { setSizeNotice("This size is already in the list."); return; }
-    if (sizes.length >= 20) { setSizeNotice("A product can have up to 20 sizes."); return; }
-    setSizesDraft([...sizes, size].join(", "));
-    setSizeNumber("");
-    setSizeRangeEnd("");
-    setSizeNotice("");
+    if (size.length > 30) throw new Error("A size can contain up to 30 characters.");
+    return size;
+  }
+
+  function addSize() {
+    if (busy || imageBusy) return;
+    try {
+      const size = pendingSize();
+      if (!size) throw new Error("Enter a size number or range.");
+      if (sizes.includes(size)) throw new Error("This size is already in the list.");
+      if (sizes.length >= 20) throw new Error("A product can have up to 20 sizes.");
+      setSizesDraft([...sizes, size].join(", "));
+      setSizeNumber("");
+      setSizeRangeEnd("");
+      setSizeNotice("");
+    } catch (error) {
+      setSizeNotice(error instanceof Error ? error.message : "Could not add the size.");
+    }
   }
 
   function sizeKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -169,23 +187,40 @@ export function AdminProductCatalogPage() {
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    if (busy || imageBusy) return;
-    if (sizeNumber.trim() || sizeRangeEnd.trim()) { setSizeNotice("Click Add size to include the number you entered before saving."); return; }
+    if (busy || imageBusy || saving.current) return;
+    setNotice("");
+    const name = form.name.trim();
+    if (!name) { setNotice("Enter a product name."); return; }
     if (form.category === "Women" && !womenProductTypes.includes(form.productType as WomenProductType)) {
       setNotice("Choose a clothing type for this women's product.");
       return;
     }
-    if (!form.name.trim()) { setNotice("Enter a product name."); return; }
-    if (!sizes.length || sizes.length > 20 || sizes.some(size => size.length > 30)) { setNotice("Add 1–20 available sizes, up to 30 characters each."); return; }
-    if (!Number.isInteger(form.price) || form.price < 0 || form.price > 100000000) { setNotice("Enter a whole-number price between 0 and 100,000,000 LKR."); return; }
-    if (!getProductImages(form).length) { setNotice("Add at least one product photo before saving."); return; }
-    const slug = form.slug.trim() || form.name.toLowerCase().trim().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/(^-|-$)/g, "");
-    if (!slug || slug === "." || slug === ".." || /[/\\\u0000-\u001f]/.test(slug) || slug.length > 160) { setNotice("Enter a slug of 1–160 characters without slashes."); return; }
-    const product = { ...form, sizes, images: getProductImages(form), image: getProductImages(form)[0].url, productType: ["Women", "Men"].includes(form.category) ? form.productType || null : null, slug, id: editing?.id || `new-${Date.now()}` } as Product;
-    setNotice("");
+    const price = Number(form.price);
+    if (!form.price.trim() || !Number.isInteger(price) || price < 0 || price > 100000000) { setNotice("Enter a whole-number price between 0 and 100,000,000 LKR."); return; }
+    const slug = form.slug.trim() || editing?.slug || "";
+    if (slug === "." || slug === ".." || /[/\\\u0000-\u001f]/.test(slug) || slug.length > 160) { setNotice("Enter a slug of 1–160 characters without slashes."); return; }
+    let product: Omit<Product, "id">;
+    try {
+      const size = pendingSize();
+      const availableSizes = size && !sizes.includes(size) ? [...sizes, size] : sizes;
+      if (!availableSizes.length || availableSizes.length > 20 || availableSizes.some(item => item.length > 30)) {
+        throw new Error("Add 1–20 available sizes, up to 30 characters each.");
+      }
+      const gallery = getProductImages(form);
+      const images = draftPhotoUrl.trim() ? appendProductImageUrl(gallery, draftPhotoUrl) : gallery;
+      if (!images.length) throw new Error("Add at least one product photo before saving.");
+      product = {
+        ...form, name, price, slug, images, image: images[0].url, sizes: availableSizes,
+        productType: ["Women", "Men"].includes(form.category) ? form.productType || null : null,
+      };
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Check the product details and try again.");
+      return;
+    }
+    saving.current = true;
     setBusy(true);
     try {
-      const saved = editing ? await updateCatalogProduct(product) : await createCatalogProduct(product);
+      const saved = editing ? await updateCatalogProduct({ ...product, id: editing.id }) : await createCatalogProduct(product);
       if (editing) updateProduct(saved);
       else addProduct(saved);
       if (category !== "All categories" && category !== saved.category) setCategory(saved.category);
@@ -193,32 +228,69 @@ export function AdminProductCatalogPage() {
       setEditing(null);
       setNotice("Product saved to the catalogue.");
     } catch (error) {
-      setNotice(error instanceof ApiError && error.code === "slug_exists"
+      setNotice(error instanceof ApiError && error.code === "slug_exists" && slug
         ? `The slug “${slug}” is already in use. Enter a different slug and save again.`
         : error instanceof Error ? error.message : "Could not save product.");
-    } finally { setBusy(false); }
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
   }
 
   if (access === "checking") return <main className="page-shell"><p>Checking admin access…</p></main>;
   if (access === "denied") return <main className="page-shell"><h1>ADMIN SIGN IN REQUIRED</h1><Link className="button dark" href="/login">SIGN IN</Link></main>;
   return <main className="page-shell admin-page"><Link className="button outline" href="/admin/panel">← BACK TO ADMIN PANEL</Link><p className="eyebrow">JETHU FASHION · ADMIN</p><h1>PRODUCT CATALOGUE</h1><div className="admin-toolbar"><h2>{filteredCatalog.length} PRODUCTS</h2><label className="catalog-filter-label">CATEGORY<select aria-label="Filter product category" value={category} onChange={event => setCategory(event.target.value)}>{["All categories","Women","Men","Accessories","Kids"].map(value => <option key={value}>{value}</option>)}</select></label><button className="button dark" disabled={busy || imageBusy} onClick={() => start()}>+ ADD PRODUCT</button></div>
     {catalogLoading && <p role="status">Loading catalogue…</p>}{catalogError && <p role="alert">{catalogError} <button onClick={refreshCatalog}>Try again</button></p>}{!formOpen && notice && <p className="admin-notice" role="status">{notice}</p>}
-    {formOpen && <form className="admin-form" onSubmit={save}><div className="form-grid"><label>Product name<input required maxLength={160} value={form.name} onChange={e => setForm(current => ({ ...current, name: e.target.value }))}/></label><label>Slug (optional)<input maxLength={160} value={form.slug} onChange={e => setForm(current => ({ ...current, slug: e.target.value }))}/></label><label>Category<select value={form.category} onChange={e => setForm(current => ({ ...current, category: e.target.value, productType: "" }))}>{["Women","Men","Accessories","Kids"].map(category => <option key={category}>{category}</option>)}</select></label>{["Women", "Men"].includes(form.category) && <label>Clothing type<select required={form.category === "Women"} value={form.productType ?? ""} onChange={e => setForm(current => ({ ...current, productType: e.target.value as Product["productType"] }))}><option value="" disabled={form.category === "Women"}>Select clothing type</option>{(form.category === "Women" ? womenProductTypes : menProductTypes).map(type => <option key={type} value={type}>{type}</option>)}</select></label>}<label>Price (LKR)<input required type="number" min="0" max="100000000" step="1" value={form.price} onChange={e => setForm(current => ({ ...current, price: Number(e.target.value) }))}/></label><label>Swatch colour<input type="color" value={form.color} onChange={e => setForm(current => ({ ...current, color: e.target.value }))}/></label><label>Colour name<input maxLength={80} value={form.colorName} onChange={e => setForm(current => ({ ...current, colorName: e.target.value }))}/></label><fieldset className="product-sizes-field wide-field">
-      <legend>Available sizes</legend>
-      <div className="product-sizes-inputs">
-        <label>Number format<select aria-label="Number format" disabled={busy || imageBusy} value={sizeEntryType} onChange={e => { setSizeEntryType(e.target.value); setSizeRangeEnd(""); setSizeNotice(""); }}>
-          <option value="number">Single number</option>
-          <option value="range">Number range</option>
+    {formOpen && <form className="admin-form" onSubmit={save} noValidate>
+      <div className="form-grid">
+        <label>Product name<input required maxLength={160} value={form.name} onChange={event => updateDraft({ name: event.target.value })}/></label>
+        <label>Slug (optional)<input maxLength={160} value={form.slug} onChange={event => updateDraft({ slug: event.target.value })} placeholder={editing ? editing.slug : "Generated from the product name"}/></label>
+        <label>Category<select value={form.category} onChange={event => updateDraft({ category: event.target.value, productType: "" })}>
+          {["Women", "Men", "Accessories", "Kids"].map(value => <option key={value}>{value}</option>)}
         </select></label>
-        <label>{sizeEntryType === "range" ? "From size" : "Size number"}<input aria-label={sizeEntryType === "range" ? "From size" : "Size number"} type="number" min="0" step="any" placeholder="e.g. 8" disabled={busy || imageBusy} value={sizeNumber} onChange={e => { setSizeNumber(e.target.value); setSizeNotice(""); }} onKeyDown={sizeKeyDown}/></label>
-        {sizeEntryType === "range" && <label>To size<input aria-label="To size" type="number" min="0" step="any" placeholder="e.g. 12" disabled={busy || imageBusy} value={sizeRangeEnd} onChange={e => { setSizeRangeEnd(e.target.value); setSizeNotice(""); }} onKeyDown={sizeKeyDown}/></label>}
-        <button type="button" className="button outline product-size-add" disabled={busy || imageBusy} onClick={addSize}>Add size</button>
+        {["Women", "Men"].includes(form.category) && <label>Clothing type<select required={form.category === "Women"} value={form.productType ?? ""} onChange={event => updateDraft({ productType: event.target.value as Product["productType"] })}>
+          <option value="" disabled={form.category === "Women"}>Select clothing type</option>
+          {(form.category === "Women" ? womenProductTypes : menProductTypes).map(type => <option key={type} value={type}>{type}</option>)}
+        </select></label>}
+        <label>Price (LKR)<input required type="number" min="0" max="100000000" step="1" value={form.price} onChange={event => updateDraft({ price: event.target.value })}/></label>
+        <label>Swatch colour<input type="color" value={form.color} onChange={event => updateDraft({ color: event.target.value })}/></label>
+        <label>Colour name<input maxLength={80} value={form.colorName} onChange={event => updateDraft({ colorName: event.target.value })}/></label>
+        <fieldset className="product-sizes-field wide-field">
+          <legend>Available sizes</legend>
+          <div className="product-sizes-inputs">
+            <label>Number format<select aria-label="Number format" disabled={busy || imageBusy} value={sizeEntryType} onChange={event => { setSizeEntryType(event.target.value); setSizeRangeEnd(""); setSizeNotice(""); }}>
+              <option value="number">Single number</option>
+              <option value="range">Number range</option>
+            </select></label>
+            <label>{sizeEntryType === "range" ? "From size" : "Size number"}<input aria-label={sizeEntryType === "range" ? "From size" : "Size number"} inputMode="decimal" placeholder="e.g. 8" disabled={busy || imageBusy} value={sizeNumber} onChange={event => { setSizeNumber(event.target.value); setSizeNotice(""); }} onKeyDown={sizeKeyDown}/></label>
+            {sizeEntryType === "range" && <label>To size<input aria-label="To size" inputMode="decimal" placeholder="e.g. 12" disabled={busy || imageBusy} value={sizeRangeEnd} onChange={event => { setSizeRangeEnd(event.target.value); setSizeNotice(""); }} onKeyDown={sizeKeyDown}/></label>}
+            <button type="button" className="button outline product-size-add" disabled={busy || imageBusy} onClick={addSize}>Add size</button>
+          </div>
+          {sizeNotice && <p role="alert">{sizeNotice}</p>}
+          <label>Sizes<input aria-describedby="product-sizes-help" placeholder="e.g. 8, 10, 8-12 or S, M, L" disabled={busy || imageBusy} value={sizesDraft} onChange={event => { setSizesDraft(event.target.value); setSizeNotice(""); }}/></label>
+          <p id="product-sizes-help">Use Add size to enter more sizes, or type a comma-separated list. A completed size or range is included when you save.</p>
+          {sizes.length > 0 && <div className="product-sizes-preview" aria-label="Size preview"><span>Customer size options</span>{sizes.map(size => <span className="product-size-chip" key={size}>{size}<button type="button" aria-label={`Remove size ${size}`} disabled={busy || imageBusy} onClick={() => { setSizesDraft(sizes.filter(item => item !== size).join(", ")); setSizeNotice(""); }}>×</button></span>)}</div>}
+        </fieldset>
+        <label>Material<input maxLength={120} value={form.material} onChange={event => updateDraft({ material: event.target.value })}/></label>
+        <label>Fit<input maxLength={80} value={form.fit} onChange={event => updateDraft({ fit: event.target.value })}/></label>
+        <label className="wide-field">Description<textarea maxLength={5000} value={form.description} onChange={event => updateDraft({ description: event.target.value })}/></label>
+        <label>New arrival<input type="checkbox" checked={!!form.isNew} onChange={event => updateDraft({ isNew: event.target.checked })}/></label>
+        <label>Best seller<input type="checkbox" checked={!!form.bestSeller} onChange={event => updateDraft({ bestSeller: event.target.checked })}/></label>
+        <ImageUploadField
+          value={form.images ?? getProductImages(form)}
+          onChange={images => updateDraft({ images, image: images[0]?.url ?? "" })}
+          draftUrl={draftPhotoUrl}
+          onDraftUrlChange={setDraftPhotoUrl}
+          disabled={busy}
+          onBusyChange={setImageBusy}
+        />
       </div>
-      {sizeNotice && <p role="alert">{sizeNotice}</p>}
-      <label>Sizes<input aria-describedby="product-sizes-help" placeholder="e.g. 8, 10, 8-12 or S, M, L" disabled={busy || imageBusy} value={sizesDraft} onChange={e => { setSizesDraft(e.target.value); setSizeNotice(""); }}/></label>
-      <p id="product-sizes-help">Enter your own number and click Add size. For a range, enter its start and end. You can also edit the list above using commas between sizes.</p>
-      {sizes.length > 0 && <div className="product-sizes-preview" aria-label="Size preview"><span>Customer size options</span>{sizes.map(size => <span className="product-size-chip" key={size}>{size}<button type="button" aria-label={`Remove size ${size}`} disabled={busy || imageBusy} onClick={() => { setSizesDraft(sizes.filter(item => item !== size).join(", ")); setSizeNotice(""); }}>×</button></span>)}</div>}
-    </fieldset><label>Material<input maxLength={120} value={form.material} onChange={e => setForm(current => ({ ...current, material: e.target.value }))}/></label><label>Fit<input maxLength={80} value={form.fit} onChange={e => setForm(current => ({ ...current, fit: e.target.value }))}/></label><label className="wide-field">Description<textarea maxLength={5000} value={form.description} onChange={e => setForm(current => ({ ...current, description: e.target.value }))}/></label><label>New arrival<input type="checkbox" checked={!!form.isNew} onChange={e => setForm(current => ({ ...current, isNew: e.target.checked }))}/></label><label>Best seller<input type="checkbox" checked={!!form.bestSeller} onChange={e => setForm(current => ({ ...current, bestSeller: e.target.checked }))}/></label><ImageUploadField value={form.images ?? getProductImages(form)} disabled={busy} onBusyChange={setImageBusy} onChange={images => setForm(current => ({ ...current, images, image: images[0]?.url ?? "" }))}/></div>{notice && <p className="admin-notice" role="alert">{notice}</p>}<div className="form-actions"><button type="submit" className="button dark" disabled={busy || imageBusy}>{busy ? "SAVING…" : imageBusy ? "FINISH PRODUCT PHOTOS" : editing ? "SAVE PRODUCT" : "CREATE PRODUCT"}</button><button type="button" className="button outline" disabled={busy} onClick={() => setFormOpen(false)}>CANCEL</button></div></form>}
+      {notice && <p className="admin-notice" role="alert">{notice}</p>}
+      <div className="form-actions">
+        <button type="submit" className="button dark" disabled={busy || imageBusy}>{busy ? "SAVING…" : imageBusy ? "FINISH PRODUCT PHOTOS" : editing ? "SAVE PRODUCT" : "CREATE PRODUCT"}</button>
+        <button type="button" className="button outline" disabled={busy} onClick={() => setFormOpen(false)}>CANCEL</button>
+      </div>
+    </form>}
     <div className="admin-list">{filteredCatalog.map(product => <article className="admin-product" key={product.id}><img src={product.image} alt=""/><div><b><Link href={"/admin/panel/products/"+encodeURIComponent(product.slug)}>{product.name}</Link></b><small>{product.category}{product.productType ? ` · ${product.productType}` : ""} · {money(product.price)} · {product.sizes.join(", ")}</small></div><div className="admin-product-actions"><button className="button outline" disabled={busy || imageBusy} onClick={() => start(product)}>EDIT</button><button className="delete-button" disabled={busy || imageBusy} onClick={async () => { if (busy || imageBusy) return; if (!window.confirm(`Delete ${product.name}?`)) return; setBusy(true); try { await deleteCatalogProduct(product.id); deleteProduct(product.id); } catch (error) { setNotice(error instanceof Error ? error.message : "Could not delete product."); } finally { setBusy(false); } }}>DELETE</button></div></article>)}</div>
   </main>;
 }

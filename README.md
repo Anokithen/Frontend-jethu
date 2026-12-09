@@ -14,7 +14,9 @@ Use `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build -- --web
 
 ## Product sizes
 
-In **Admin → Product catalogue → Add product / Edit**, **Available sizes** lets you enter any size number and click **Add size**. Choose **Number range** to enter a start and end, such as `8` and `12`, adding `8-12` as one selectable size. New products start with an empty size list. Additions keep the existing sizes; remove individual sizes with their × buttons or edit the comma-separated list to enter letters, numbers or ranges directly. The preview shows the options customers will see. Existing products keep their saved sizes, and no backend migration is required.
+In **Admin → Product catalogue → Add product / Edit**, **Available sizes** lets you enter any size number and click **Add size**. Choose **Number range** to enter a start and end, such as `8` and `12`, adding `8-12` as one selectable size. A completed size or range still in the input is included when you save. You can remove individual sizes with their × buttons or edit the comma-separated list to enter letters, numbers or ranges directly.
+
+Saving also includes a valid URL still in the photo URL field. Leave the slug blank on a new product to let the API generate a unique product URL. Deploy the backend that supports automatic slugs before this frontend.
 
 ## Product photo galleries
 

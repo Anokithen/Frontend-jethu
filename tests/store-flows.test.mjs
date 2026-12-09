@@ -177,6 +177,7 @@ for (const editing of [false, true]) {
     test(`admin can ${editing ? "edit" : "create"} a product with sizes ${sizes.join(", ")}`, async () => {
       let saved;
       let rejectedSlug = false;
+      let saveCalls = 0;
       class ApiError extends Error {
         code = "slug_exists";
       }
@@ -187,6 +188,7 @@ for (const editing of [false, true]) {
         updateProduct(value) { store.catalog = [value]; },
       };
       const persist = async value => {
+        saveCalls++;
         if (!editing && !rejectedSlug) {
           rejectedSlug = true;
           throw new ApiError("A product with this slug already exists.");
@@ -211,7 +213,8 @@ for (const editing of [false, true]) {
           app.render();
           app.find(node => node.type === "select" && node.props.value === "Women" && !node.props["aria-label"]).props.onChange({ target: { value: "Men" } });
           app.render();
-          app.find(node => node.props?.onBusyChange && node.props?.onChange).props.onChange([{ url: product.image, label: "Front" }]);
+          app.find(node => node.props?.onDraftUrlChange).props.onDraftUrlChange(product.image);
+          app.all(node => node.type === "input" && node.props.maxLength === 160)[1].props.onChange({ target: { value: "numeric-size-shirt" } });
           app.render();
         }
         const range = sizes[0].includes("-");
@@ -232,9 +235,6 @@ for (const editing of [false, true]) {
             app.find(node => node.type === "input" && node.props["aria-label"] === "To size").props.onChange({ target: { value: last } });
             app.render();
           }
-          await form(app).props.onSubmit({ preventDefault() {} });
-          app.render();
-          assert.equal(saved, undefined, "A pending size must not be silently omitted when saving.");
           app.find(node => node.type === "button" && node.props.children === "Add size").props.onClick();
           app.render();
           assert.ok(app.find(node => node.type === "button" && node.props["aria-label"] === `Remove size ${size}`));
@@ -244,6 +244,20 @@ for (const editing of [false, true]) {
         app.render();
         assert.ok(!app.find(node => node.type === "button" && node.props["aria-label"] === `Remove size ${sizes[0]}`));
         expected.splice(expected.indexOf(sizes[0]), 1);
+        const pendingStart = () => app.find(node => node.type === "input" && node.props["aria-label"] === (range ? "From size" : "Size number"));
+        pendingStart().props.onChange({ target: { value: range ? "18" : "invalid" } });
+        app.render();
+        await form(app).props.onSubmit({ preventDefault() {} });
+        app.render();
+        assert.equal(saveCalls, 0, "An incomplete or invalid size should stop before calling the API.");
+
+        if (range) {
+          app.find(node => node.type === "input" && node.props["aria-label"] === "To size").props.onChange({ target: { value: "21" } });
+        } else {
+          pendingStart().props.onChange({ target: { value: "12.5" } });
+        }
+        expected.push(range ? "18-21" : "12.5");
+        app.render();
         await form(app).props.onSubmit({ preventDefault() {} });
         if (!editing) {
           app.render();
@@ -253,6 +267,8 @@ for (const editing of [false, true]) {
           app.render();
           await form(app).props.onSubmit({ preventDefault() {} });
           assert.equal(saved.slug, "another-shirt");
+          assert.equal(saved.image, product.image);
+          assert.equal(saved.images[0].url, product.image);
         }
         assert.deepEqual(Array.from(saved.sizes), expected);
         app.render();

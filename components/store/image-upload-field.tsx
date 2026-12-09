@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { uploadProductImage } from "@/lib/auth";
-import { MAX_PRODUCT_IMAGES, productImageViews, type ProductImage } from "@/lib/catalog";
+import { appendProductImageUrl, MAX_PRODUCT_IMAGES, productImageViews, type ProductImage } from "@/lib/catalog";
 import { validateImageFiles } from "@/lib/image-crop";
 import type { EditorImage } from "./image-editor";
 import styles from "./image-upload-field.module.css";
@@ -11,19 +11,25 @@ import styles from "./image-upload-field.module.css";
 const ImageEditor = dynamic(() => import("./image-editor").then(module => module.ImageEditor), { ssr: false });
 type UploadJob = { file: File; replaceIndex?: number; label: string };
 type Editor = { images: EditorImage[]; replaceIndex?: number };
-type Props = { value: ProductImage[]; onChange: (value: ProductImage[]) => void; disabled: boolean; onBusyChange: (busy: boolean) => void };
+type Props = {
+  value: ProductImage[];
+  onChange: (value: ProductImage[]) => void;
+  draftUrl: string;
+  onDraftUrlChange: (url: string) => void;
+  disabled: boolean;
+  onBusyChange: (busy: boolean) => void;
+};
 
-export function ImageUploadField({ value, onChange, disabled, onBusyChange }: Props) {
+export function ImageUploadField({ value, onChange, draftUrl, onDraftUrlChange, disabled, onBusyChange }: Props) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [pending, setPending] = useState<UploadJob[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [manualUrl, setManualUrl] = useState("");
   const [notice, setNotice] = useState("");
   const viewsId = useId();
   const controllerRef = useRef<AbortController | null>(null);
   const active = useRef(true);
-  const busy = uploading || Boolean(editor) || pending.length > 0 || Boolean(manualUrl.trim());
-  const blocked = disabled || uploading || Boolean(editor) || pending.length > 0;
+  const busy = uploading || Boolean(editor) || pending.length > 0;
+  const blocked = disabled || busy;
 
   useEffect(() => { onBusyChange(busy); }, [busy, onBusyChange]);
   useEffect(() => {
@@ -67,15 +73,14 @@ export function ImageUploadField({ value, onChange, disabled, onBusyChange }: Pr
 
   function addUrl() {
     if (blocked || value.length >= MAX_PRODUCT_IMAGES) return;
-    const url = manualUrl.trim();
+    if (!draftUrl.trim()) return;
     try {
-      const parsed = new URL(url);
-      if (!/^https?:\/\//i.test(url) || !["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password || url.length > 2048 || /\s/.test(url)) throw new Error();
-      if (value.some(photo => photo.url === url)) { setNotice("This photo is already in the product gallery."); return; }
-      onChange([...value, { url, label: "Product view" }]);
-      setManualUrl("");
+      onChange(appendProductImageUrl(value, draftUrl));
+      onDraftUrlChange("");
       setNotice("Photo added. Label its view and save the product to publish the gallery.");
-    } catch { setNotice("Enter a valid HTTP or HTTPS image URL, up to 2048 characters."); }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not add the image URL.");
+    }
   }
 
   function move(index: number, nextIndex: number) {
@@ -111,9 +116,11 @@ export function ImageUploadField({ value, onChange, disabled, onBusyChange }: Pr
       </article>)}
     </div>}
     <div className={styles.urlEntry}>
-      <label>Or add a photo by URL<input type="url" aria-label="Additional product photo URL" value={manualUrl} placeholder="https://…" disabled={blocked || value.length >= MAX_PRODUCT_IMAGES} onChange={event => setManualUrl(event.target.value)}/></label>
-      <button type="button" disabled={blocked || !manualUrl.trim() || value.length >= MAX_PRODUCT_IMAGES} onClick={addUrl}>Add photo URL</button>
-      {manualUrl && <button type="button" disabled={blocked} onClick={() => setManualUrl("")}>Clear URL</button>}
+      <label>Or add a photo by URL<input type="url" aria-label="Additional product photo URL" value={draftUrl} placeholder="https://…" disabled={blocked || value.length >= MAX_PRODUCT_IMAGES} onChange={event => { onDraftUrlChange(event.target.value); setNotice(""); }} onKeyDown={event => {
+        if (event.key === "Enter") { event.preventDefault(); addUrl(); }
+      }}/></label>
+      <button type="button" disabled={blocked || !draftUrl.trim() || value.length >= MAX_PRODUCT_IMAGES} onClick={addUrl}>Add photo URL</button>
+      {draftUrl && <button type="button" disabled={blocked} onClick={() => { onDraftUrlChange(""); setNotice(""); }}>Clear URL</button>}
     </div>
     {notice && <p role={pending.length && !uploading ? "alert" : "status"}>{notice}</p>}
     {pending.length > 0 && !uploading && <div className={styles.recovery}>

@@ -67,7 +67,12 @@ function mount(file, name, props, dependencies = {}) {
 }
 function uploadField(upload, initial = []) {
   let busy = false;
-  const props = { value: initial, disabled: false, onChange: images => { props.value = images; }, onBusyChange: value => { busy = value; } };
+  const props = {
+    value: initial, disabled: false, draftUrl: "",
+    onChange: images => { props.value = images; },
+    onDraftUrlChange: url => { props.draftUrl = url; },
+    onBusyChange: value => { busy = value; },
+  };
   return { ...mount("components/store/image-upload-field.tsx", "ImageUploadField", props, { "@/lib/auth": { uploadProductImage: upload } }), busy: () => busy };
 }
 const button = (component, label) => component.find(node => node.type === "button" && node.props.children === label);
@@ -190,14 +195,14 @@ test("the photo limit is enforced before cropping or uploading", () => {
   assert.equal(field.busy(), false);
 });
 
-test("photo URL drafts validate before adding and cannot silently disappear when saving", () => {
+test("photo URL drafts validate before adding without marking the gallery as uploading", () => {
   const field = uploadField(async () => assert.fail("Photo URLs do not upload a file."));
   const enter = value => {
     field.find(node => node.props?.["aria-label"] === "Additional product photo URL").props.onChange({ target: { value } });
     field.render();
   };
   enter("https:incomplete");
-  assert.equal(field.busy(), true);
+  assert.equal(field.busy(), false);
   button(field, "Add photo URL").props.onClick();
   field.render();
   assert.equal(field.props.value.length, 0);
@@ -210,7 +215,7 @@ test("photo URL drafts validate before adding and cannot silently disappear when
   button(field, "Add photo URL").props.onClick();
   field.render();
   assert.equal(field.props.value.length, 1);
-  assert.equal(field.busy(), true);
+  assert.equal(field.busy(), false);
   button(field, "Clear URL").props.onClick();
   field.render();
   assert.equal(field.busy(), false);

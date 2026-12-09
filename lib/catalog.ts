@@ -21,6 +21,19 @@ export function getProductImages(product: Pick<Product, "image" | "images">): Pr
   return images.length ? images.map(item => ({ url: item.url, label: item.label?.trim() || "Product view" })) : product.image ? [{ url: product.image, label: "Product view" }] : [];
 }
 
+export function appendProductImageUrl(images: ProductImage[], draftUrl: string): ProductImage[] {
+  const url = draftUrl.trim();
+  if (images.length >= MAX_PRODUCT_IMAGES) throw new Error("You can add up to 10 product photos.");
+  try {
+    const parsed = new URL(url);
+    if (!/^https?:\/\//i.test(url) || parsed.username || parsed.password || url.length > 2048 || /\s/.test(url)) throw new Error();
+  } catch {
+    throw new Error("Enter a valid HTTP or HTTPS image URL, up to 2048 characters.");
+  }
+  if (images.some(photo => photo.url === url)) throw new Error("This photo is already in the product gallery.");
+  return [...images, { url, label: "Product view" }];
+}
+
 const photo = (id: string, width = 900) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${width}&q=85`;
 
 // Development catalogue. Images are editorial placeholders and should be replaced with verified product photography.
