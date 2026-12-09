@@ -1,13 +1,25 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { useStore } from "./store-context";
 
-const copy: Record<string, { title: string; body: string; deliveryBody?: string; requiresDelivery?: boolean }> = {
+const copy: Record<string, { title: string; body: ReactNode; deliveryBody?: string; requiresDelivery?: boolean }> = {
   "instagram": { title: "INSTAGRAM", body: "Our verified Instagram page will be linked here when it is confirmed. For now, visit Contact Us for support updates." },
   "facebook": { title: "FACEBOOK", body: "Our verified Facebook page will be linked here when it is confirmed. For now, visit Contact Us for support updates." },
   "tiktok": { title: "TIKTOK", body: "Our verified TikTok page will be linked here when it is confirmed. For now, visit Contact Us for support updates." },
-  "about-us": { title: "ABOUT JETHU FASHION", body: "Jethu Fashion is a Sri Lankan fashion concept built around considered everyday pieces. Our story and sourcing details will be added as they are confirmed." },
+  "about-us": {
+    title: "About Us – Jethu Fashion",
+    body: <>
+      <p>Welcome to <strong>Jethu Fashion</strong>, one of the best fashion and clothing stores in Vavuniya, Sri Lanka! We offer a wide collection of stylish, trendy, and high-quality clothing for everyone, regardless of age or gender. From everyday casual wear to fashionable outfits for special occasions, we aim to bring you the latest styles at affordable prices. At Jethu Fashion, customer satisfaction, quality, and style are our top priorities. Visit us and discover the perfect outfit that matches your style!</p>
+      <p><strong>Our Location:</strong><br/>No. 24, Kalikovil Road, Kurumankadu, Vavuniya, Sri Lanka.</p>
+      <p>
+        <strong>Contact Us:</strong><br/>
+        <a className="underline underline-offset-4" href="tel:+94770268143">077 026 8143</a><br/>
+        <a className="underline underline-offset-4" href="tel:+94742822901">074 282 2901</a>
+      </p>
+    </>,
+  },
   "contact-us": { title: "CONTACT US", body: "Our customer care contact details are being configured. Please check back soon for verified support channels." },
   "faqs": { title: "FREQUENTLY ASKED QUESTIONS", body: "Sizing, garment care and exchange information will be published here once confirmed by the business.", deliveryBody: "Order, delivery, payment, sizing and exchange information will be published here once confirmed by the business." },
   "size-guide": { title: "SIZE GUIDE", body: "Garment-specific measurements are being prepared. Please use the available product size selector and contact customer care before ordering if you need fit guidance. No unverified measurements are shown." },
@@ -23,11 +35,14 @@ export function InformationContent({ slug }: { slug: string }) {
   const { deliveryDetailsEnabled } = useStore();
   const page = copy[slug] ?? { title: "JETHU FASHION", body: "This information page is being prepared." };
   const unavailable = page.requiresDelivery && !deliveryDetailsEnabled;
+  const body = unavailable
+    ? "This information is currently unavailable. Please check back later or contact customer care."
+    : deliveryDetailsEnabled ? page.deliveryBody ?? page.body : page.body;
   return <>
     <header className="site-header info-header"><Link className="wordmark" href="/">JETHU <span>FASHION</span></Link><Link href="/collections/new-in">SHOP NEW IN</Link></header>
     <main className="page-shell info-page"><p className="eyebrow">JETHU FASHION · SRI LANKA</p>
       <h1>{unavailable ? "INFORMATION CURRENTLY UNAVAILABLE" : page.title}</h1>
-      <p>{unavailable ? "This information is currently unavailable. Please check back later or contact customer care." : deliveryDetailsEnabled ? page.deliveryBody ?? page.body : page.body}</p>
+      {typeof body === "string" ? <p>{body}</p> : body}
       <Link className="button dark" href="/">BACK TO HOME</Link>
     </main>
   </>;
