@@ -97,7 +97,10 @@ export async function setUserBanned(id:number, is_banned:boolean) { const result
 export async function getWishlist() { const result=await request("/auth/wishlist"); return result.items as Product[]; }
 export async function saveWishlist(items: Product[]) { await request("/auth/wishlist",{method:"PUT",body:JSON.stringify({items})}); }
 export async function getMyOrders() { const result=await request("/auth/orders"); return result.orders as {id:string;total:number;created:string;status:string;lines:{name:string;category?:string;size?:string;quantity:number;price:number}[]}[]; }
-export async function createOrder(lines:{id:string;name:string;price:number;quantity:number;image:string;category?:string;size?:string}[]) { const result=await request("/auth/orders",{method:"POST",body:JSON.stringify({lines})}); return result.order; }
+export async function createOrder(lines: { id: string; quantity: number; size: string; expectedPrice: number }[]) {
+  const result = await request("/auth/orders", { method: "POST", body: JSON.stringify({ lines }) });
+  return result.order;
+}
 export async function listProducts() {
   const result = await request("/products");
   return result.products as Product[];

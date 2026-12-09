@@ -7,6 +7,7 @@ export const productImageViews = ["Product view", "Front", "Back", "Left side", 
 
 export type Product = {
   id: string; slug: string; name: string; category: string; price: number; image: string; images?: ProductImage[];
+  discountPercent?: number;
   color: string; colorName: string; sizes: string[]; isNew?: boolean; bestSeller?: boolean;
   description: string; material: string; fit: string; productType?: WomenProductType | typeof menProductTypes[number] | "" | null; createdAt?: string | null;
 };

@@ -88,6 +88,23 @@ function mount(path = "/", options = {}) {
   };
 }
 
+test("saved bag items use the latest catalogue price and discount", async () => {
+  const app = mount("/collections/bag", { storage: { "jf-cart": [{ product, quantity: 2, size: "M" }] } });
+  try {
+    assert.equal((await app.settle()).cart[0].product.price, 4000);
+    app.requests[0].resolve([{ ...product, price: 5000, discountPercent: 20 }]);
+    let snapshot = await app.settle();
+    assert.equal(snapshot.cart[0].product.discountPercent, 20);
+    assert.equal(snapshot.cart[0].product.price, 5000);
+    assert.equal(snapshot.cart[0].quantity, 2);
+    app.browser.dispatchEvent(new Event("focus"));
+    app.requests[1].resolve([{ ...product, price: 5000, discountPercent: 0 }]);
+    snapshot = await app.settle();
+    assert.equal(snapshot.cart[0].product.discountPercent, 0);
+    assert.equal(snapshot.cart[0].size, "M");
+  } finally { app.dispose(); }
+});
+
 test("a fresh visitor receives admin products after the initial request finishes", async () => {
   const app = mount("/products/new-saree");
   try {

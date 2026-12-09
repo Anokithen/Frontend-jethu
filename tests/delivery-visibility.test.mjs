@@ -46,6 +46,31 @@ function mode(enabled, loaded = true) {
 }
 const render = (Component, props = {}) => renderToStaticMarkup(React.createElement(Component, props));
 
+test("sale collection, product details and bag display the discounted prices", () => {
+  mode(true);
+  const discounted = { ...catalog.products[0], price: 2000, discountPercent: 25 };
+  const regular = catalog.products[1];
+  store.catalog = [discounted, regular];
+  store.cart = [{ product: discounted, quantity: 2, size: "S" }];
+
+  const sale = render(Storefront, { collection: "sale" });
+  assert.ok(sale.includes(discounted.name));
+  assert.ok(!sale.includes(regular.name));
+  assert.match(sale, /Rs\. 1,500/);
+  assert.match(sale, /<del>.*Rs\. 2,000<\/del>/);
+  assert.match(sale, /25% off/);
+  assert.match(render(Storefront, { productSlug: discounted.slug }), /ADD TO BAG · Rs\. 1,500/);
+  assert.match(render(Storefront, { collection: "bag" }), /Subtotal <b>Rs\. 3,000<\/b>/);
+
+  store.pricesCheckoutEnabled = false;
+  assert.doesNotMatch(render(Storefront, { productSlug: discounted.slug }), /Rs\.|25% off/);
+  assert.match(render(Storefront, { collection: "sale" }), /Sale is currently unavailable/);
+
+  store.pricesCheckoutEnabled = true;
+  store.catalog = [{ ...discounted, discountPercent: 0 }, regular];
+  assert.match(render(Storefront, { collection: "sale" }), /No sale pieces are listed/);
+});
+
 test("new product URLs stay on the product page while the catalogue loads", () => {
   mode(true);
   store.catalogLoading = true;

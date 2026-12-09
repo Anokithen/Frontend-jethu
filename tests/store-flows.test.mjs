@@ -131,7 +131,7 @@ test("a failed demo order keeps every item in the bag for retry", async () => {
   const store = { cart: [{ product: catalog.products[0], quantity: 1, size: "S" }], pricesCheckoutEnabled: true, deliveryDetailsEnabled: true, settingsLoaded: true, remove: () => { removed = true; } };
   const app = mount("components/store/account-admin.tsx", "DemoCheckout", {}, {
     "./store-context": { useStore: () => store },
-    "@/lib/auth": { getAccessToken: () => "token", currentUser: async () => ({}), createOrder: async () => { throw new Error("Order unavailable"); } },
+    "@/lib/auth": { ApiError: class extends Error {}, getAccessToken: () => "token", currentUser: async () => ({}), createOrder: async () => { throw new Error("Order unavailable"); } },
   });
   try {
     await app.settle();
@@ -141,6 +141,71 @@ test("a failed demo order keeps every item in the bag for retry", async () => {
     assert.equal(store.cart.length, 1);
     assert.equal(app.find(node => node.props?.role === "status").props.children, "Order unavailable");
     assert.equal(app.find(node => node.type === "button" && node.props.onClick).props.disabled, false);
+  } finally { app.dispose(); }
+});
+
+test("checkout submits the displayed discounted unit price and refreshes a stale quote", async () => {
+  class ApiError extends Error { code = "order_price_changed"; }
+  const product = { ...catalog.products[0], price: 999, discountPercent: 50 };
+  let refreshed = 0;
+  let sent;
+  const store = {
+    cart: [{ product, quantity: 2, size: "S" }], pricesCheckoutEnabled: true, deliveryDetailsEnabled: true, settingsLoaded: true,
+    remove() { assert.fail("A rejected order must keep the bag"); }, refreshCatalog() { refreshed++; },
+  };
+  const app = mount("components/store/account-admin.tsx", "DemoCheckout", {}, {
+    "./store-context": { useStore: () => store },
+    "@/lib/auth": {
+      ApiError, getAccessToken: () => "token", currentUser: async () => ({}),
+      createOrder: async lines => { sent = lines; throw new ApiError("A product price changed."); },
+    },
+  });
+  try {
+    await app.settle();
+    assert.equal(app.find(node => node.type === "strong").props.children, "Rs. 1,000");
+    await app.find(node => node.type === "button" && node.props.onClick).props.onClick();
+    app.render();
+    assert.equal(sent[0].expectedPrice, 500);
+    assert.equal(refreshed, 1);
+    assert.equal(app.find(node => node.props?.role === "status").props.children, "A product price changed.");
+  } finally { app.dispose(); }
+});
+
+test("admin catalog previews, validates, saves and clears an optional discount", async () => {
+  const store = { catalog: [{ ...catalog.products[0], price: 999 }], updateProduct(product) { store.catalog = [product]; } };
+  let writes = 0;
+  const app = mount("components/store/account-admin.tsx", "AdminProductCatalogPage", {}, {
+    "./store-context": { useStore: () => store },
+    "@/lib/auth": { checkAdmin: async () => {}, updateCatalogProduct: async product => { writes++; return product; } },
+  });
+  function edit() {
+    app.find(node => node.type === "button" && node.props.children === "EDIT").props.onClick();
+    app.render();
+  }
+  const discount = () => app.find(node => node.props?.id === "product-discount");
+  function enter(value) {
+    discount().props.onChange({ target: { value } });
+    app.render();
+  }
+  try {
+    await app.settle();
+    edit();
+    assert.equal(discount().props.value, "");
+    enter("12.5");
+    await form(app).props.onSubmit({ preventDefault() {} });
+    app.render();
+    assert.equal(writes, 0);
+    assert.match(app.find(node => node.props?.role === "alert").props.children, /whole-number discount/);
+    enter("50");
+    assert.equal(app.find(node => node.type === "output").props.children.join(""), "Sale price Rs. 500");
+    await form(app).props.onSubmit({ preventDefault() {} });
+    app.render();
+    assert.equal(store.catalog[0].discountPercent, 50);
+    edit();
+    assert.equal(discount().props.value, "50");
+    enter("");
+    await form(app).props.onSubmit({ preventDefault() {} });
+    assert.equal(store.catalog[0].discountPercent, 0);
   } finally { app.dispose(); }
 });
 
@@ -307,6 +372,9 @@ test("newest and price sorting work without mutating the catalogue", () => {
   assert.equal(data.sortProducts(products, "Newest")[0].name, "Newest");
   assert.equal(data.sortProducts(products, "Price: Low to High")[0].price, 100);
   assert.equal(data.sortProducts(products, "Price: High to Low")[0].price, 500);
+  const discounted = [{ ...products[0], discountPercent: 90 }, products[1]];
+  assert.equal(data.sortProducts(discounted, "Price: Low to High")[0].name, "Older");
+  assert.equal(data.sortProducts(discounted, "Price: High to Low")[0].name, "Newest");
   assert.equal(products[0].name, "Older");
 });
 

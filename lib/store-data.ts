@@ -1,5 +1,15 @@
 import type { Product } from "@/lib/catalog";
 
+export function isDiscountPercent(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 100;
+}
+
+export function effectivePrice({ price, discountPercent }: Pick<Product, "price" | "discountPercent">): number {
+  if (!isDiscountPercent(discountPercent)) return price;
+  // Match the server's whole-rupee rounding for the discounted unit price.
+  return Math.floor((price * (100 - discountPercent) + 50) / 100);
+}
+
 export function isProduct(value: unknown): value is Product {
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
@@ -25,8 +35,8 @@ export function safeReturnPath(value: string | undefined): string {
 
 export function sortProducts(products: Product[], sort: string): Product[] {
   const result = [...products];
-  if (sort === "Price: Low to High") result.sort((a, b) => a.price - b.price);
-  if (sort === "Price: High to Low") result.sort((a, b) => b.price - a.price);
+  if (sort === "Price: Low to High") result.sort((a, b) => effectivePrice(a) - effectivePrice(b));
+  if (sort === "Price: High to Low") result.sort((a, b) => effectivePrice(b) - effectivePrice(a));
   if (sort === "Newest") result.sort((a, b) => (Date.parse(b.createdAt || "") || 0) - (Date.parse(a.createdAt || "") || 0));
   return result;
 }

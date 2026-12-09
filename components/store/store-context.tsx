@@ -180,13 +180,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener("online", sync);
     };
   }, [retryWishlist]);
-  useEffect(() => { if (ready) { try { localStorage.setItem("jf-cart", JSON.stringify(cart)); } catch {} } }, [cart, ready]);
+  const currentCart = useMemo(() => {
+    const productsById = new Map(catalog.map(product => [product.id, product]));
+    return cart.map(line => ({ ...line, product: productsById.get(line.product.id) ?? line.product }));
+  }, [cart, catalog]);
+  useEffect(() => { if (ready) { try { localStorage.setItem("jf-cart", JSON.stringify(currentCart)); } catch {} } }, [currentCart, ready]);
   useEffect(() => { if (ready) { try { localStorage.setItem("jf-wishlist", JSON.stringify(wishlist)); } catch {} } }, [wishlist, ready]);
   useEffect(() => { if (ready) { try { localStorage.setItem("jf-products", JSON.stringify(catalog)); } catch {} } }, [catalog, ready]);
   useEffect(() => () => { if (cartToastTimer.current) clearTimeout(cartToastTimer.current); }, []);
 
   const value = useMemo<StoreContextValue>(() => ({
-    cart, wishlist, catalog, catalogLoading, catalogError, refreshCatalog, wishlistError, retryWishlist,
+    cart: currentCart, wishlist, catalog, catalogLoading, catalogError, refreshCatalog, wishlistError, retryWishlist,
     heroImageUrls, setHeroImageUrls, settingsLoaded,
     pricesCheckoutEnabled: settingsLoaded && pricesCheckoutEnabled,
     deliveryDetailsEnabled: settingsLoaded && pricesCheckoutEnabled, setPricesCheckoutEnabled,
@@ -217,7 +221,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setWishlist(next);
       persistWishlist(next);
     },
-  }), [cart, wishlist, catalog, catalogLoading, catalogError, refreshCatalog, wishlistError, retryWishlist, heroImageUrls, setHeroImageUrls, settingsLoaded, pricesCheckoutEnabled, setPricesCheckoutEnabled, persistWishlist]);
+  }), [currentCart, wishlist, catalog, catalogLoading, catalogError, refreshCatalog, wishlistError, retryWishlist, heroImageUrls, setHeroImageUrls, settingsLoaded, pricesCheckoutEnabled, setPricesCheckoutEnabled, persistWishlist]);
   return <StoreContext.Provider value={value}>{children}{cartToast && <div className="cart-toast" role="status" aria-live="polite"><span aria-hidden="true">✓</span>Added to cart</div>}</StoreContext.Provider>;
 }
 export function useStore() { const value = useContext(StoreContext); if (!value) throw new Error("StoreProvider is missing"); return value; }
