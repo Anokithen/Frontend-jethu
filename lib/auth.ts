@@ -1,5 +1,6 @@
 import type { Product } from "@/lib/catalog";
 import { isSeasonalEffectMode, type SeasonalEffectMode } from "@/lib/seasonal-effects";
+import type { CheckoutLine, Invoice, InvoiceSummary, PurchaseMethod } from "@/lib/invoices";
 
 export type AuthUser = { id: number; name: string; email: string; phone?: string | null; role: "customer" | "admin"; is_banned?: boolean; created_at?: string };
 const configuredApiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
@@ -97,10 +98,38 @@ export async function getUserActivity(id: number) { return request(`/auth/admin/
 export async function setUserBanned(id:number, is_banned:boolean) { const result=await request(`/auth/admin/users/${id}/ban`,{method:"PATCH",body:JSON.stringify({is_banned})}); return result.user as AuthUser; }
 export async function getWishlist() { const result=await request("/auth/wishlist"); return result.items as Product[]; }
 export async function saveWishlist(items: Product[]) { await request("/auth/wishlist",{method:"PUT",body:JSON.stringify({items})}); }
-export async function getMyOrders() { const result=await request("/auth/orders"); return result.orders as {id:string;total:number;created:string;status:string;lines:{name:string;category?:string;size?:string;quantity:number;price:number}[]}[]; }
-export async function createOrder(lines: { id: string; quantity: number; size: string; expectedPrice: number }[]) {
-  const result = await request("/auth/orders", { method: "POST", body: JSON.stringify({ lines }) });
-  return result.order;
+export async function getMyOrders() { const result=await request("/auth/orders"); return result.orders as {id:string;total:number;created:string;status:string;method?:PurchaseMethod;lines:{name:string;category?:string;size?:string;quantity:number;price:number}[]}[]; }
+
+let invoiceWrites: Promise<unknown> = Promise.resolve();
+function writeInvoice(path: string, method: "POST" | "PUT", body: object): Promise<Invoice | null> {
+  const token = getAccessToken();
+  const next = invoiceWrites.then(async () => {
+    if (!token || token !== getAccessToken()) throw new ApiError("Sign in to continue.", 401);
+    const result = await request(path, { method, body: JSON.stringify(body) });
+    return result.invoice as Invoice | null;
+  });
+  invoiceWrites = next.catch(() => {});
+  return next;
+}
+
+export function syncCartInvoice(lines: CheckoutLine[]) {
+  return writeInvoice("/auth/cart-invoice", "PUT", { lines });
+}
+
+export async function submitCheckout(details: { lines: CheckoutLine[]; method: PurchaseMethod; phone: string; address?: string; requestId: string }) {
+  const invoice = await writeInvoice("/auth/checkout", "POST", details);
+  if (!invoice?.id) throw new Error("Checkout did not return your invoice. Please retry.");
+  return invoice;
+}
+
+export async function getInvoice(id: string, admin = false) {
+  const result = await request(`/${admin ? "admin" : "auth"}/invoices/${encodeURIComponent(id)}`);
+  return result.invoice as Invoice;
+}
+
+export async function listAdminInvoices(page: number) {
+  const result = await request(`/admin/invoices?page=${page}`);
+  return result as { invoices: InvoiceSummary[]; pages: number };
 }
 export async function listProducts() {
   const result = await request("/products");

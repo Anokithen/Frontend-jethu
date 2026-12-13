@@ -3,14 +3,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { appendProductImageUrl, getProductImages, money, menProductTypes, womenProductTypes, type WomenProductType, type Product } from "@/lib/catalog";
 import { effectivePrice, isDiscountPercent } from "@/lib/store-data";
+import type { PurchaseMethod } from "@/lib/invoices";
 import { useStore } from "./store-context";
 import { HeroImageSettings } from "./hero-image-settings";
 import { SeasonalEffectSettings } from "./seasonal-effect-settings";
 import { ImageUploadField } from "./image-upload-field";
-import { ApiError, getAccessToken, checkAdmin, createCatalogProduct, currentUser, deleteCatalogProduct, listUsers, listAdminOrders, signOut, updateCatalogProduct, getMyOrders, getUserActivity, setUserBanned, createOrder, savePricesCheckoutEnabled, type AuthUser } from "@/lib/auth";
+import { ApiError, getAccessToken, checkAdmin, createCatalogProduct, currentUser, deleteCatalogProduct, listUsers, listAdminOrders, signOut, updateCatalogProduct, getMyOrders, getUserActivity, setUserBanned, savePricesCheckoutEnabled, type AuthUser } from "@/lib/auth";
 
 type Customer = AuthUser;
-type Purchase = { id: string; email?: string; created: string; total: number; lines: { name: string; category?: string; size?: string; quantity: number; price: number }[] };
+type Purchase = { id: string; email?: string; created: string; total: number; method?: PurchaseMethod; lines: { name: string; category?: string; size?: string; quantity: number; price: number }[] };
 
 function SalesAreaChart({ orders }: { orders: Purchase[] }) {
   const days = useMemo(() => {
@@ -84,7 +85,7 @@ export function AccountPage() {
   const totals = useMemo(() => mine.flatMap(o => o.lines).reduce((out, line) => { if(line.category) out[line.category] = (out[line.category] || 0) + line.quantity; return out; }, {} as Record<string, number>), [mine]);
   function logout() { signOut(); setCustomer(null); }
   if (checking) return <main className="page-shell"><p role="status">Loading your account…</p></main>;
-  return <main className="page-shell account-page">{message && <p role="alert">{message} <button className="text-button" onClick={()=>setRetry(value=>value+1)}>Try again</button></p>}<p className="eyebrow">JETHU FASHION · ACCOUNT</p>{!customer ? <><h1>YOUR ACCOUNT</h1><p className="local-note">Sign in to view your profile, wishlist activity, and order history.</p><Link href="/login" className="button dark">SIGN IN</Link><p className="auth-switch"><Link href="/signup">Create an account</Link></p></> : <><h1>{"WELCOME, " + customer.name.toUpperCase()}</h1><div className="profile-toolbar"><div><b>{customer.email}</b><p>{customer.role === "admin" ? "Administrator" : mine.length + " recorded orders"}</p></div><button className="button outline" onClick={logout}>LOG OUT</button></div>{customer.role==="admin" ? <section className="profile-card admin-profile"><h2>ADMIN CONTROL CENTER</h2><p>Manage the store catalogue and registered accounts.</p><Link href="/admin/panel" className="button dark">OPEN ADMIN DASHBOARD</Link></section> : <div className="account-panels"><section className="profile-card"><h2>YOUR PURCHASES</h2>{mine.length ? mine.map(order=><article className="purchase-record" key={order.id}><b>Order {order.id}</b><span>{new Date(order.created).toLocaleDateString()}</span><strong>{money(order.total)}</strong><p>{order.lines.map(line=>line.name+(line.size?` · ${line.size}`:"")+" × "+line.quantity).join(" · ")}</p></article>) : <p>No purchases recorded yet.</p>}</section><section className="profile-card"><h2>YOUR STYLE</h2><p>Items in your wishlist: <b>{wishlist.length}</b></p><p>Items currently in your bag: <b>{cart.reduce((n,l)=>n+l.quantity,0)}</b></p><div className="interest-grid">{["Women","Men","Accessories","Kids"].map(category=><div key={category}><b>{category}</b><span>{totals[category] || 0} items purchased</span></div>)}</div></section><Link href="/collections/new-in" className="button dark">CONTINUE SHOPPING</Link></div>}</>}<p className="admin-access"><Link href="/">Back to home</Link></p></main>;
+  return <main className="page-shell account-page">{message && <p role="alert">{message} <button className="text-button" onClick={()=>setRetry(value=>value+1)}>Try again</button></p>}<p className="eyebrow">JETHU FASHION · ACCOUNT</p>{!customer ? <><h1>YOUR ACCOUNT</h1><p className="local-note">Sign in to view your profile, wishlist activity, and order history.</p><Link href="/login" className="button dark">SIGN IN</Link><p className="auth-switch"><Link href="/signup">Create an account</Link></p></> : <><h1>{"WELCOME, " + customer.name.toUpperCase()}</h1><div className="profile-toolbar"><div><b>{customer.email}</b><p>{customer.role === "admin" ? "Administrator" : mine.length + " recorded orders"}</p></div><button className="button outline" onClick={logout}>LOG OUT</button></div>{customer.role==="admin" ? <section className="profile-card admin-profile"><h2>ADMIN CONTROL CENTER</h2><p>Manage the store catalogue and registered accounts.</p><Link href="/admin/panel" className="button dark">OPEN ADMIN DASHBOARD</Link></section> : <div className="account-panels"><section className="profile-card"><h2>YOUR ORDERS</h2>{mine.length ? mine.map(order=><article className="purchase-record" key={order.id}><b>{order.method ? <Link href={`/account/invoices/${order.id}`}>View invoice {order.id}</Link> : `Order ${order.id}`}</b><span>{new Date(order.created).toLocaleDateString()}</span><strong>{money(order.total)}</strong><p>{order.lines.map(line=>line.name+(line.size?` · ${line.size}`:"")+" × "+line.quantity).join(" · ")}</p></article>) : <p>No orders recorded yet.</p>}</section><section className="profile-card"><h2>YOUR STYLE</h2><p>Items in your wishlist: <b>{wishlist.length}</b></p><p>Items currently in your bag: <b>{cart.reduce((n,l)=>n+l.quantity,0)}</b></p><div className="interest-grid">{["Women","Men","Accessories","Kids"].map(category=><div key={category}><b>{category}</b><span>{totals[category] || 0} items purchased</span></div>)}</div></section><Link href="/collections/new-in" className="button dark">CONTINUE SHOPPING</Link></div>}</>}<p className="admin-access"><Link href="/">Back to home</Link></p></main>;
 }
 
 export function AdminAccountsPage() {
@@ -123,7 +124,7 @@ export function AdminPage() {
   useEffect(() => { let active=true; checkAdmin().then(async()=>{const [users,orders]=await Promise.all([listUsers(),listAdminOrders()]);if(active){setCustomers(users);setAdminOrders(orders as Purchase[]);setAccess("allowed");}}).catch(()=>{if(active)setAccess("denied");}); return ()=>{active=false}; }, []);
   if(access==="checking") return <main className="page-shell"><p>Checking admin access…</p></main>;
   if(access==="denied") return <main className="page-shell"><p className="eyebrow">ADMIN AREA</p><h1>ADMIN SIGN IN REQUIRED</h1><p className="local-note">Sign in with an administrator account to open store management.</p><Link className="button dark" href="/account">SIGN IN</Link></main>;
-  return <main className="page-shell admin-page"><p className="eyebrow">JETHU FASHION · ADMIN</p><h1>STORE CONTROL CENTER</h1><p className="local-note">New and edited products are saved to the backend and shown across the storefront. New products are marked as new arrivals by default. Orders are recorded per customer account.</p><div className="admin-stats"><Link href="/admin/products" className="admin-stat-link"><b>{catalog.length}</b><span>Products · manage catalogue</span></Link><Link href="/admin/accounts" className="admin-stat-link"><b>{customers.length}</b><span>Accounts · manage</span></Link><div><b>{adminOrders.length}</b><span>Demo orders</span></div><div><b>{money(adminOrders.reduce((sum,o)=>sum+o.total,0))}</b><span>Demo revenue</span></div></div><div className="dashboard-grid"><section className="profile-card commerce-visibility-admin"><div className="admin-store-controls"><h2>GOD Button</h2><nav aria-label="Admin account and storefront"><Link className="button outline" href="/">BACK TO HOME</Link><Link className="button outline" href="/account">MY ACCOUNT</Link></nav></div><p>Control whether visitors can see product prices, delivery options and details, and access checkout across the website.</p><button type="button" className={pricesCheckoutEnabled ? "button dark" : "button outline"} disabled={savingCommerceSetting || !settingsLoaded} aria-pressed={pricesCheckoutEnabled} onClick={async()=>{const next=!pricesCheckoutEnabled;setSavingCommerceSetting(true);setCommerceNotice("");try{const saved=await savePricesCheckoutEnabled(next);setPricesCheckoutEnabled(saved);setCommerceNotice(saved?"Product prices, delivery details and checkout are visible.":"Product prices, delivery details and checkout are hidden from visitors.");}catch(error){setCommerceNotice(error instanceof Error?error.message:"Could not update the store setting.");}finally{setSavingCommerceSetting(false);}}}>{savingCommerceSetting?"SAVING…":pricesCheckoutEnabled?"GOD Button · ON":"GOD Button · OFF"}</button>{commerceNotice&&<p className="admin-notice" role="status">{commerceNotice}</p>}</section><SalesAreaChart orders={adminOrders}/><SeasonalEffectSettings/><HeroImageSettings/><div className="dashboard-records"><section className="profile-card"><h2>RECENT DEMO ORDERS</h2>{adminOrders.length?adminOrders.slice(0,8).map(order=><div className="admin-record" key={order.id}><b>{order.id}</b><span>{order.email}</span><span>{new Date(order.created).toLocaleDateString()}</span><strong>{money(order.total)}</strong></div>):<p>Account order history is available in account management.</p>}</section><section className="profile-card"><h2>CUSTOMER ACCOUNTS</h2>{customers.length?customers.map(user=><div className="admin-record" key={user.email}><b>{user.name}</b><span>{user.email}</span><span>Mobile: {user.phone || "Not provided"}</span><span>{user.role}</span></div>):<p>No accounts registered yet.</p>}</section></div></div></main>;
+  return <main className="page-shell admin-page"><p className="eyebrow">JETHU FASHION · ADMIN</p><h1>STORE CONTROL CENTER</h1><p className="local-note">New and edited products are saved to the backend and shown across the storefront. New products are marked as new arrivals by default. Orders are recorded per customer account.</p><nav className="admin-store-controls" aria-label="Invoices and scanning"><Link className="button dark" href="/admin/invoices">INVOICES</Link><Link className="button outline" href="/admin/qr-scanner">QR SCANNER</Link></nav><div className="admin-stats"><Link href="/admin/products" className="admin-stat-link"><b>{catalog.length}</b><span>Products · manage catalogue</span></Link><Link href="/admin/accounts" className="admin-stat-link"><b>{customers.length}</b><span>Accounts · manage</span></Link><div><b>{adminOrders.length}</b><span>Demo orders</span></div><div><b>{money(adminOrders.reduce((sum,o)=>sum+o.total,0))}</b><span>Demo revenue</span></div></div><div className="dashboard-grid"><section className="profile-card commerce-visibility-admin"><div className="admin-store-controls"><h2>GOD Button</h2><nav aria-label="Admin account and storefront"><Link className="button outline" href="/">BACK TO HOME</Link><Link className="button outline" href="/account">MY ACCOUNT</Link></nav></div><p>Control whether visitors can see product prices, delivery options and details, and access checkout across the website.</p><button type="button" className={pricesCheckoutEnabled ? "button dark" : "button outline"} disabled={savingCommerceSetting || !settingsLoaded} aria-pressed={pricesCheckoutEnabled} onClick={async()=>{const next=!pricesCheckoutEnabled;setSavingCommerceSetting(true);setCommerceNotice("");try{const saved=await savePricesCheckoutEnabled(next);setPricesCheckoutEnabled(saved);setCommerceNotice(saved?"Product prices, delivery details and checkout are visible.":"Product prices, delivery details and checkout are hidden from visitors.");}catch(error){setCommerceNotice(error instanceof Error?error.message:"Could not update the store setting.");}finally{setSavingCommerceSetting(false);}}}>{savingCommerceSetting?"SAVING…":pricesCheckoutEnabled?"GOD Button · ON":"GOD Button · OFF"}</button>{commerceNotice&&<p className="admin-notice" role="status">{commerceNotice}</p>}</section><SalesAreaChart orders={adminOrders}/><SeasonalEffectSettings/><HeroImageSettings/><div className="dashboard-records"><section className="profile-card"><h2>RECENT DEMO ORDERS</h2>{adminOrders.length?adminOrders.slice(0,8).map(order=><div className="admin-record" key={order.id}><b>{order.id}</b><span>{order.email}</span><span>{new Date(order.created).toLocaleDateString()}</span><strong>{money(order.total)}</strong></div>):<p>Account order history is available in account management.</p>}</section><section className="profile-card"><h2>CUSTOMER ACCOUNTS</h2>{customers.length?customers.map(user=><div className="admin-record" key={user.email}><b>{user.name}</b><span>{user.email}</span><span>Mobile: {user.phone || "Not provided"}</span><span>{user.role}</span></div>):<p>No accounts registered yet.</p>}</section></div></div></main>;
 }
 
 export function AdminProductCatalogPage() {
@@ -416,61 +417,4 @@ export function AdminProductCatalogPage() {
       </nav>}
     </> : <p role="status">{search.trim() || category !== ALL_CATEGORIES ? "No products match your filters." : "The catalogue is empty."}</p>)}
   </main>;
-}
-
-export function DemoCheckout() {
-  const { cart, remove, catalogLoading, refreshCatalog, pricesCheckoutEnabled, deliveryDetailsEnabled, settingsLoaded } = useStore();
-  const [busy, setBusy] = useState(false);
-  const placing = useRef(false);
-  const [signedIn, setSignedIn] = useState<boolean | null>(null);
-  const [message, setMessage] = useState("");
-  const total = cart.reduce((sum, line) => sum + effectivePrice(line.product) * line.quantity, 0);
-
-  useEffect(() => {
-    let active = true;
-    Promise.resolve().then(async () => {
-      if (!active) return;
-      if (!getAccessToken()) { setSignedIn(false); return; }
-      try { await currentUser(); if (active) setSignedIn(true); }
-      catch (error) {
-        if (!active) return;
-        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) signOut();
-        setSignedIn(false);
-        setMessage(error instanceof Error ? error.message : "Could not check your account.");
-      }
-    });
-    return () => { active = false; };
-  }, []);
-
-  async function place() {
-    if (placing.current || catalogLoading || !pricesCheckoutEnabled || !deliveryDetailsEnabled) return;
-    if (!cart.length) { setMessage("Your bag is empty."); return; }
-    placing.current = true;
-    setBusy(true);
-    setMessage("");
-    try {
-      await createOrder(cart.map(({ product, quantity, size }) => ({ id: product.id, quantity, size, expectedPrice: effectivePrice(product) })));
-      cart.forEach(l => remove(l.product.id, l.size));
-      setMessage("Demo purchase recorded. No payment was processed.");
-    } catch (error) {
-      if (error instanceof ApiError && error.code === "order_price_changed") refreshCatalog();
-      setMessage(error instanceof Error ? error.message : "The order could not be saved.");
-    } finally { placing.current = false; setBusy(false); }
-  }
-
-  if (signedIn === null || !settingsLoaded) return <main className="page-shell"><p role="status">Checking your account…</p></main>;
-  if (!pricesCheckoutEnabled || !deliveryDetailsEnabled) return <main className="page-shell"><h1>Checkout is currently unavailable</h1><p>Please check back later.</p><Link href="/">Continue shopping</Link></main>;
-  if (!signedIn) return <main className="checkout-gate" aria-label="Sign in required to checkout">
-    <section className="checkout-gate-card" aria-labelledby="checkout-gate-title">
-      <p className="eyebrow">JETHU FASHION · CHECKOUT</p>
-      <h1 id="checkout-gate-title">Sign in to continue</h1>
-      <p>Sign in or create an account to checkout and keep track of your order.</p>{message && <p role="alert">{message}</p>}
-      <div className="checkout-gate-actions">
-        <Link className="button dark" href="/login?next=%2Fcollections%2Fcheckout">SIGN IN</Link>
-        <Link className="button outline" href="/signup?next=%2Fcollections%2Fcheckout">SIGN UP</Link>
-        <Link className="checkout-home-link" href="/">GO BACK TO HOME</Link>
-      </div>
-    </section>
-  </main>;
-  return <main className="page-shell"><p className="eyebrow">DEMONSTRATION ONLY</p><h1>CHECKOUT</h1><div className="empty-state"><p>Record a sample order in your account. No real payment or delivery will be made.</p>{cart.length > 0 && <p>Order total <strong>{money(total)}</strong></p>}<button className="button dark" disabled={busy || catalogLoading || !cart.length} onClick={place}>{busy ? "SAVING ORDER…" : "PLACE DEMO ORDER"}</button>{!cart.length && <p>Your bag is empty.</p>}<p role="status">{message}</p><Link href="/account">Go to profile</Link></div></main>;
 }

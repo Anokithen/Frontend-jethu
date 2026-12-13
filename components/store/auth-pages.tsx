@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { safeReturnPath } from "@/lib/store-data";
+import { normalizeMobile, safeReturnPath } from "@/lib/store-data";
 import { confirmPasswordReset, requestPasswordReset, signIn, signUp } from "@/lib/auth";
 
 export function AuthPage({ mode, nextPath = "", initialEmail = "" }: { mode: "login" | "signup" | "reset"; nextPath?: string; initialEmail?: string }) {
@@ -13,7 +13,7 @@ export function AuthPage({ mode, nextPath = "", initialEmail = "" }: { mode: "lo
   const authLink = (path: string) => path + (returnPath ? "?next=" + encodeURIComponent(returnPath) : "");
   const title={login:"SIGN IN",signup:"CREATE ACCOUNT",reset:"RESET PASSWORD"}[mode];
   async function submit(event:React.FormEvent){event.preventDefault();if(submitting.current)return;submitting.current=true;setBusy(true);setMessage("");try{
-    if(mode==="signup"){const user=await signUp(name.trim(),email.trim().toLowerCase(),phone.trim(),password);localStorage.setItem("jf-customer",JSON.stringify(user));router.replace(returnPath || (user.role==="admin"?"/admin/panel":"/"));return;}
+    if(mode==="signup"){const mobile=normalizeMobile(phone);if(!mobile){setMessage("Enter a valid mobile phone number.");return;}const user=await signUp(name.trim(),email.trim().toLowerCase(),mobile,password);localStorage.setItem("jf-customer",JSON.stringify(user));router.replace(returnPath || (user.role==="admin"?"/admin/panel":"/"));return;}
     if(mode==="login"){const user=await signIn(email.trim().toLowerCase(),password);localStorage.setItem("jf-customer",JSON.stringify(user));router.replace(returnPath || (user.role==="admin"?"/admin/panel":"/"));return;}
     if(!sent){await requestPasswordReset(email.trim().toLowerCase());setSent(true);setMessage("If an eligible account exists, a reset code has been sent. It expires in 5 minutes.");return;}
     await confirmPasswordReset(email.trim().toLowerCase(),code,password);setMessage("Password changed. You can now sign in.");router.replace(authLink("/login"));

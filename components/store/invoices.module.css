@@ -1,0 +1,48 @@
+.details, .checkoutForm, .scanner, .invoiceCard {
+  border: 1px solid var(--line);
+  background: var(--card);
+  padding: clamp(16px, 3vw, 28px);
+}
+
+.details, .checkoutForm, .scanner { max-width: 760px; margin-block: 20px; }
+.details, .checkoutForm, .scanner { display: grid; gap: 18px; overflow-wrap: anywhere; }
+.details p, .details h2, .checkoutForm p, .scanner p { margin: 0; }
+.invoiceHeader, .lines li, .controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+}
+.invoiceHeader > strong { font-size: 1.2rem; }
+.contacts { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.contacts h2 { font-size: 1rem; margin-bottom: 6px; }
+.contacts a { text-decoration: underline; text-underline-offset: 3px; }
+.address { white-space: pre-wrap; }
+.codes { display: flex; flex-wrap: wrap; gap: 16px; }
+.codes figure { width: min(100%, 300px); margin: 0; }
+.codes img { display: block; width: 100%; height: auto; background: white; image-rendering: pixelated; }
+.codes figcaption { margin-top: 8px; }
+.lines { margin: 0; padding: 0; list-style: none; }
+.lines li { padding-block: 12px; border-top: 1px solid var(--line); }
+.lines small { display: block; color: var(--muted); }
+.checkoutForm fieldset { min-width: 0; display: grid; gap: 10px; border: 1px solid var(--line); padding: 12px; margin: 0; }
+.checkoutForm label, .scanner form, .scanner label { display: grid; gap: 6px; }
+.checkoutForm .radio { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.radio input { accent-color: var(--accent); }
+.checkoutForm input:not([type="radio"]), .checkoutForm textarea, .scanner input {
+  width: 100%;
+  padding: 10px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  font: inherit;
+}
+.invoiceGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.invoiceCard { display: grid; align-content: start; gap: 8px; overflow-wrap: anywhere; }
+.invoiceCard:hover, .invoiceCard:focus-visible { border-color: var(--accent); }
+.invoiceCard h2 { font-size: 1rem; margin: 0; }
+.invoiceCard small { color: var(--muted); }
+.controls { align-items: center; justify-content: flex-start; margin-block: 12px; }
+.scanner video { width: min(100%, 480px); max-height: 55vh; background: #000; }
+.scanner video[hidden] { display: none; }

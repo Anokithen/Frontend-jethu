@@ -1,5 +1,10 @@
 import type { Product } from "@/lib/catalog";
 
+export function normalizeMobile(value: string) {
+  const phone = value.trim();
+  return phone.length <= 20 && /^\+?[0-9 ()-]+$/.test(phone) && /^\d{7,15}$/.test(phone.replace(/\D/g, "")) ? phone : "";
+}
+
 export function isDiscountPercent(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 100;
 }

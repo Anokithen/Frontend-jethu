@@ -12,6 +12,10 @@ const source = ts.transpileModule(readFileSync(new URL("../components/store/stor
 const product = { id: "p-admin-added", slug: "new-saree", name: "New Saree", category: "Women", price: 4000, image: "https://example.test/photo.webp", color: "#ffffff", colorName: "White", sizes: ["S", "M"], description: "Saree", material: "Silk", fit: "Regular" };
 const data = {};
 vm.runInNewContext(ts.transpileModule(readFileSync(new URL("../lib/store-data.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports: data, URL, localStorage: { getItem: () => null } });
+const invoices = {};
+vm.runInNewContext(ts.transpileModule(readFileSync(new URL("../lib/invoices.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, {
+  exports: invoices, require: () => data,
+});
 
 // Exercise provider state, async requests and browser events using the existing Node test runner.
 function mount(path = "/", options = {}) {
@@ -27,6 +31,7 @@ function mount(path = "/", options = {}) {
   let token = options.token || "";
   const wishlistRequests = [];
   const wishlistSaves = [];
+  const invoiceWrites = [];
   const react = {
     createContext: () => ({ Provider: "provider" }),
     useState(initial) {
@@ -55,6 +60,7 @@ function mount(path = "/", options = {}) {
     react,
     "next/navigation": { usePathname: () => pathname },
     "@/lib/catalog": { products: options.demo || [] },
+    "@/lib/invoices": invoices,
     "@/lib/store-data": { ...data, readStoredArray: (key, valid, fallback = []) => {
       const value = options.storage?.[key];
       return Array.isArray(value) ? value.filter(valid) : fallback;
@@ -65,6 +71,7 @@ function mount(path = "/", options = {}) {
       saveWishlist: items => new Promise((resolve, reject) => wishlistSaves.push({ items, resolve, reject })),
       listProducts: () => new Promise((resolve, reject) => requests.push({ resolve, reject })),
       getStorefrontSettings: async () => ({ hero_image_urls: [], prices_checkout_enabled: true }),
+      syncCartInvoice: async lines => { invoiceWrites.push(lines); return lines.length ? { id: "draft" } : null; },
     },
   };
   vm.runInNewContext(source, {
@@ -80,7 +87,7 @@ function mount(path = "/", options = {}) {
   }
   render();
   return {
-    requests, wishlistRequests, wishlistSaves, browser, document, navigator, render,
+    requests, wishlistRequests, wishlistSaves, invoiceWrites, browser, document, navigator, render,
     session(value) { token = value; browser.dispatchEvent(new Event("jf-session-change")); },
     navigate(path) { pathname = path; render(); },
     async settle() { await new Promise(resolve => setImmediate(resolve)); return render(); },
@@ -102,6 +109,23 @@ test("saved bag items use the latest catalogue price and discount", async () => 
     snapshot = await app.settle();
     assert.equal(snapshot.cart[0].product.discountPercent, 0);
     assert.equal(snapshot.cart[0].size, "M");
+  } finally { app.dispose(); }
+});
+
+test("adding to a signed-in cart updates its draft invoice and removing the last item clears it", async () => {
+  const app = mount("/products/new-saree", { token: "customer" });
+  try {
+    app.requests[0].resolve([product]);
+    (await app.settle()).add(product, "M");
+    app.render();
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const current = await app.settle();
+    assert.equal(app.invoiceWrites[0][0].expectedPrice, 4000);
+    assert.equal(current.cartInvoice.id, "draft");
+    current.remove(product.id, "M");
+    assert.equal(app.render().cartInvoice, null);
+    await new Promise(resolve => setTimeout(resolve, 300));
+    assert.equal(app.invoiceWrites[1].length, 0);
   } finally { app.dispose(); }
 });
 

@@ -32,6 +32,12 @@ Deploy the backend with migration `0008_product_images` before deploying this fr
 
 The admin dashboard's **GOD Button** controls product prices, checkout, and delivery options/details together using the existing saved store setting. **OFF** hides the homepage delivery benefit, product delivery notice and accordion, delivery policy text, bag delivery charges, delivery/tracking footer links, and the content of delivery/tracking information pages opened directly. FAQ and terms pages keep their general information while omitting delivery copy. **ON** restores the delivery content.
 
+### Cash on delivery and shop invoices
+
+Adding an item while signed in creates a draft shop invoice. Customers can open its QR from the bag. Saving the shop invoice at checkout keeps it in the customer's account. Customers can also choose **Cash on delivery** and enter a delivery address. The store confirms delivery charges by phone.
+
+Open **Invoices** or **QR Scanner** from the admin dashboard. Admins can scan with a camera on HTTPS, upload a QR image, or enter the invoice reference. The QR contains product SKUs, prices, discounts and the shop's public contact information. The authenticated invoice page displays the customer's name and mobile number.
+
 Delivery content stays hidden until the store setting has loaded, including in the installed PWA. Changes use the existing storefront settings refresh on navigation, focus and reconnect. No backend migration or additional toggle is required.
 
 ## Clothing types

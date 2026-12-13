@@ -3,7 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { products as demoProducts, type Product } from "@/lib/catalog";
-import { getAccessToken, getStorefrontSettings, getWishlist, listProducts, saveWishlist } from "@/lib/auth";
+import { getAccessToken, getStorefrontSettings, getWishlist, listProducts, saveWishlist, syncCartInvoice } from "@/lib/auth";
+import { checkoutLine, type CheckoutLine, type Invoice } from "@/lib/invoices";
 import type { SeasonalEffectMode } from "@/lib/seasonal-effects";
 import { isProduct, readStoredArray } from "@/lib/store-data";
 
@@ -12,6 +13,7 @@ export const DEFAULT_HERO_IMAGE_URL = "https://images.unsplash.com/photo-1539109
 type StoreContextValue = {
   cart: CartLine[]; wishlist: string[]; catalog: Product[]; catalogLoading: boolean; catalogError: string;
   refreshCatalog: () => void; wishlistError: string; retryWishlist: () => void;
+  cartInvoice: Invoice | null; cartInvoiceError: string; cartInvoiceSignedIn: boolean; retryCartInvoice: () => void;
   heroImageUrls: string[]; setHeroImageUrls: React.Dispatch<React.SetStateAction<string[]>>;
   pricesCheckoutEnabled: boolean; deliveryDetailsEnabled: boolean; settingsLoaded: boolean;
   setPricesCheckoutEnabled: React.Dispatch<React.SetStateAction<boolean>>;
@@ -192,6 +194,41 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const productsById = new Map(catalog.map(product => [product.id, product]));
     return cart.map(line => ({ ...line, product: productsById.get(line.product.id) ?? line.product }));
   }, [cart, catalog]);
+  const [invoiceSession, setInvoiceSession] = useState("");
+  const [invoiceRevision, setInvoiceRevision] = useState(0);
+  const [invoiceResult, setInvoiceResult] = useState<{ owner: string; key: string; invoice: Invoice | null; error: string } | null>(null);
+  const syncedCartOwner = useRef("");
+  const cartKey = JSON.stringify(currentCart.map(checkoutLine));
+  const retryCartInvoice = useCallback(() => setInvoiceRevision(revision => revision + 1), []);
+  useEffect(() => {
+    const readSession = () => setInvoiceSession(getAccessToken());
+    readSession();
+    window.addEventListener("jf-session-change", readSession);
+    window.addEventListener("storage", readSession);
+    window.addEventListener("online", retryCartInvoice);
+    return () => {
+      window.removeEventListener("jf-session-change", readSession);
+      window.removeEventListener("storage", readSession);
+      window.removeEventListener("online", retryCartInvoice);
+    };
+  }, [retryCartInvoice]);
+  useEffect(() => {
+    if (!ready || !invoiceSession || catalogLoading || !settingsLoaded) return;
+    const lines = JSON.parse(cartKey) as CheckoutLine[];
+    if (lines.length ? !pricesCheckoutEnabled || !!catalogError : syncedCartOwner.current !== invoiceSession) return;
+    let active = true;
+    const timeout = setTimeout(() => {
+      if (getAccessToken() !== invoiceSession) return;
+      if (lines.length) syncedCartOwner.current = invoiceSession;
+      syncCartInvoice(lines).then(invoice => {
+        if (active) setInvoiceResult({ owner: invoiceSession, key: cartKey, invoice, error: "" });
+      }).catch(error => {
+        if (active) setInvoiceResult({ owner: invoiceSession, key: cartKey, invoice: null, error: error instanceof Error ? error.message : "Could not sync your cart invoice." });
+      });
+    }, 250);
+    return () => { active = false; clearTimeout(timeout); };
+  }, [ready, cartKey, invoiceSession, invoiceRevision, catalogLoading, catalogError, settingsLoaded, pricesCheckoutEnabled]);
+  const matchingInvoice = invoiceResult?.owner === invoiceSession && invoiceResult.key === cartKey ? invoiceResult : null;
   useEffect(() => { if (ready) { try { localStorage.setItem("jf-cart", JSON.stringify(currentCart)); } catch {} } }, [currentCart, ready]);
   useEffect(() => { if (ready) { try { localStorage.setItem("jf-wishlist", JSON.stringify(wishlist)); } catch {} } }, [wishlist, ready]);
   useEffect(() => { if (ready) { try { localStorage.setItem("jf-products", JSON.stringify(catalog)); } catch {} } }, [catalog, ready]);
@@ -199,6 +236,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<StoreContextValue>(() => ({
     cart: currentCart, wishlist, catalog, catalogLoading, catalogError, refreshCatalog, wishlistError, retryWishlist,
+    cartInvoice: matchingInvoice?.invoice ?? null, cartInvoiceError: matchingInvoice?.error ?? "",
+    cartInvoiceSignedIn: Boolean(invoiceSession), retryCartInvoice,
     heroImageUrls, setHeroImageUrls, settingsLoaded,
     seasonalEffect, setSeasonalEffect,
     pricesCheckoutEnabled: settingsLoaded && pricesCheckoutEnabled,
@@ -230,7 +269,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setWishlist(next);
       persistWishlist(next);
     },
-  }), [currentCart, wishlist, catalog, catalogLoading, catalogError, refreshCatalog, wishlistError, retryWishlist, heroImageUrls, setHeroImageUrls, settingsLoaded, pricesCheckoutEnabled, setPricesCheckoutEnabled, seasonalEffect, setSeasonalEffect, persistWishlist]);
+  }), [currentCart, wishlist, catalog, catalogLoading, catalogError, refreshCatalog, wishlistError, retryWishlist, matchingInvoice, invoiceSession, retryCartInvoice, heroImageUrls, setHeroImageUrls, settingsLoaded, pricesCheckoutEnabled, setPricesCheckoutEnabled, seasonalEffect, setSeasonalEffect, persistWishlist]);
   return <StoreContext.Provider value={value}>{children}{cartToast && <div className="cart-toast" role="status" aria-live="polite"><span aria-hidden="true">✓</span>Added to cart</div>}</StoreContext.Provider>;
 }
 export function useStore() { const value = useContext(StoreContext); if (!value) throw new Error("StoreProvider is missing"); return value; }

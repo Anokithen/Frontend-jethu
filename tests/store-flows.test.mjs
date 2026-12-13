@@ -4,6 +4,8 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
+import QRCode from "qrcode";
+import jsQR from "jsqr";
 
 const require = createRequire(import.meta.url);
 const storage = new Map();
@@ -18,6 +20,7 @@ function load(file, dependencies = {}, globals = {}) {
 }
 const data = load("lib/store-data.ts");
 const catalog = load("lib/catalog.ts");
+const invoices = load("lib/invoices.ts", { "./store-data": data }, { TextEncoder });
 function mount(file, name, props, dependencies, browser = {}) {
   const hooks = [];
   let cursor, effects, tree;
@@ -43,9 +46,11 @@ function mount(file, name, props, dependencies, browser = {}) {
     },
   };
   const Component = load(file, {
-    react, "@/lib/catalog": catalog, "@/lib/store-data": data,
+    react, "@/lib/catalog": catalog, "@/lib/store-data": data, "@/lib/invoices": invoices,
     "next/link": "a", "./hero-image-settings": {}, "./seasonal-effect-settings": {}, "./image-upload-field": {}, ...dependencies,
+    "./invoice-details": { InvoiceDetails() {} }, "./invoices.module.css": {},
   }, {
+    crypto,
     window: {
       confirm: () => true,
       matchMedia: () => Object.assign(new EventTarget(), { matches: false }),
@@ -94,26 +99,40 @@ test("reset codes stay tied to their original email until a new code is requeste
   app.dispose();
 });
 
-test("demo checkout submits once, clears the bag only after success, and disables empty orders", async () => {
+test("COD checkout requires an address and submits once before clearing the bag", async () => {
   let calls = 0, removed = 0, finish;
+  let submitted;
   const store = { cart: [{ product: catalog.products[0], quantity: 1, size: "S" }], pricesCheckoutEnabled: true, deliveryDetailsEnabled: true, settingsLoaded: true, remove: () => { removed++; } };
-  const app = mount("components/store/account-admin.tsx", "DemoCheckout", {}, {
+  const app = mount("components/store/checkout.tsx", "Checkout", {}, {
     "./store-context": { useStore: () => store },
-    "@/lib/auth": { getAccessToken: () => "token", currentUser: async () => ({}), createOrder: () => { calls++; return new Promise(resolve => { finish = resolve; }); } },
+    "@/lib/auth": { getAccessToken: () => "token", currentUser: async () => ({ phone: "077 123 4567" }), submitCheckout: details => {
+      submitted = details;
+      calls++;
+      return new Promise(resolve => { finish = resolve; });
+    } },
   });
   try {
     await app.settle();
-    const button = app.find(node => node.type === "button" && node.props.onClick);
-    const first = button.props.onClick();
-    await button.props.onClick();
+    app.all(node => node.props?.type === "radio")[1].props.onChange();
+    app.render();
+    const event = { preventDefault() {} };
+    await form(app).props.onSubmit(event);
+    assert.equal(calls, 0);
+    app.find(node => node.type === "textarea").props.onChange({ target: { value: "24 Kalikovil Road, Vavuniya" } });
+    app.render();
+    const first = form(app).props.onSubmit(event);
+    await form(app).props.onSubmit(event);
     assert.equal(calls, 1);
+    assert.equal(submitted.method, "cash_on_delivery");
+    assert.equal(submitted.address, "24 Kalikovil Road, Vavuniya");
+    assert.equal(submitted.phone, "077 123 4567");
     assert.equal(removed, 0);
-    finish({ id: "order-1" });
+    finish({ id: "order-1", method: "cash_on_delivery" });
     await first;
     assert.equal(removed, 1);
     store.cart = [];
     app.render();
-    assert.equal(app.find(node => node.type === "button" && node.props.onClick).props.disabled, true);
+    assert.equal(app.find(node => node.type === "h1").props.children, "COD order received");
   } finally { app.dispose(); }
 });
 
@@ -132,21 +151,28 @@ test("temporary account request failures preserve the login session and provide 
   } finally { app.dispose(); }
 });
 
-test("a failed demo order keeps every item in the bag for retry", async () => {
+test("a failed shop checkout keeps the bag and reuses the checkout reference", async () => {
   let removed = false;
+  const attempts = [];
   const store = { cart: [{ product: catalog.products[0], quantity: 1, size: "S" }], pricesCheckoutEnabled: true, deliveryDetailsEnabled: true, settingsLoaded: true, remove: () => { removed = true; } };
-  const app = mount("components/store/account-admin.tsx", "DemoCheckout", {}, {
+  const app = mount("components/store/checkout.tsx", "Checkout", {}, {
     "./store-context": { useStore: () => store },
-    "@/lib/auth": { ApiError: class extends Error {}, getAccessToken: () => "token", currentUser: async () => ({}), createOrder: async () => { throw new Error("Order unavailable"); } },
+    "@/lib/auth": { ApiError: class extends Error {}, getAccessToken: () => "token", currentUser: async () => ({ phone: "0771234567" }), submitCheckout: async details => {
+      attempts.push(details.requestId);
+      throw new Error("Order unavailable");
+    } },
   });
   try {
     await app.settle();
-    await app.find(node => node.type === "button" && node.props.onClick).props.onClick();
+    await form(app).props.onSubmit({ preventDefault() {} });
     app.render();
     assert.equal(removed, false);
     assert.equal(store.cart.length, 1);
-    assert.equal(app.find(node => node.props?.role === "status").props.children, "Order unavailable");
-    assert.equal(app.find(node => node.type === "button" && node.props.onClick).props.disabled, false);
+    assert.equal(app.find(node => node.props?.role === "alert").props.children, "Order unavailable");
+    assert.equal(app.find(node => node.type === "button").props.disabled, false);
+    await form(app).props.onSubmit({ preventDefault() {} });
+    assert.equal(attempts.length, 2);
+    assert.equal(attempts[0], attempts[1]);
   } finally { app.dispose(); }
 });
 
@@ -159,22 +185,58 @@ test("checkout submits the displayed discounted unit price and refreshes a stale
     cart: [{ product, quantity: 2, size: "S" }], pricesCheckoutEnabled: true, deliveryDetailsEnabled: true, settingsLoaded: true,
     remove() { assert.fail("A rejected order must keep the bag"); }, refreshCatalog() { refreshed++; },
   };
-  const app = mount("components/store/account-admin.tsx", "DemoCheckout", {}, {
+  const app = mount("components/store/checkout.tsx", "Checkout", {}, {
     "./store-context": { useStore: () => store },
     "@/lib/auth": {
-      ApiError, getAccessToken: () => "token", currentUser: async () => ({}),
-      createOrder: async lines => { sent = lines; throw new ApiError("A product price changed."); },
+      ApiError, getAccessToken: () => "token", currentUser: async () => ({ phone: "0771234567" }),
+      submitCheckout: async ({ lines }) => { sent = lines; throw new ApiError("A product price changed."); },
     },
   });
   try {
     await app.settle();
     assert.equal(app.find(node => node.type === "strong").props.children, "Rs. 1,000");
-    await app.find(node => node.type === "button" && node.props.onClick).props.onClick();
+    await form(app).props.onSubmit({ preventDefault() {} });
     app.render();
     assert.equal(sent[0].expectedPrice, 500);
     assert.equal(refreshed, 1);
-    assert.equal(app.find(node => node.props?.role === "status").props.children, "A product price changed.");
+    assert.equal(app.find(node => node.props?.role === "alert").props.children, "A product price changed.");
   } finally { app.dispose(); }
+});
+
+test("shop invoice QR codes decode to the reference, product prices and shop contact only", () => {
+  const invoice = {
+    id: "qri_01234567890123456789", total: 2_500,
+    shop: { address: "24 Kalikovil Road, Kurumankadu, Vavuniya", phone: "+94770268143" },
+    customer: { name: "Private Customer", phone: "0770000000" },
+    lines: Array.from({ length: 15 }, (_, index) => ({
+      sku: `JF-QR-${index}`, size: "M", quantity: 1, regularPrice: 200, discountPercent: 25, price: 150,
+    })),
+  };
+  const payloads = invoices.invoiceQrPayloads(invoice);
+  assert.ok(payloads.length > 1);
+  const decoded = Array.from(payloads, payload => {
+    const { modules } = QRCode.create(payload, { errorCorrectionLevel: "M" });
+    const scale = 5;
+    const width = (modules.size + 8) * scale;
+    const pixels = new Uint8ClampedArray(width * width * 4).fill(255);
+    for (let row = 0; row < modules.size; row++) {
+      for (let col = 0; col < modules.size; col++) {
+        if (!modules.get(row, col)) continue;
+        for (let y = 0; y < scale; y++) for (let x = 0; x < scale; x++) {
+          const offset = (((row + 4) * scale + y) * width + (col + 4) * scale + x) * 4;
+          pixels.fill(0, offset, offset + 3);
+        }
+      }
+    }
+    const result = jsQR(pixels, width, width);
+    assert.equal(result?.data, payload);
+    assert.equal(invoices.invoiceIdFromQr(result.data), invoice.id);
+    assert.doesNotMatch(payload, /Private Customer|0770000000/);
+    return JSON.parse(payload);
+  });
+  assert.deepEqual(decoded.flatMap(code => code.items), invoice.lines);
+  assert.ok(decoded.every(code => code.shop === invoice.shop.address && code.phone === invoice.shop.phone));
+  assert.equal(invoices.invoiceIdFromQr("https://example.test"), null);
 });
 
 test("admin catalog previews, validates, saves and clears an optional discount", async () => {

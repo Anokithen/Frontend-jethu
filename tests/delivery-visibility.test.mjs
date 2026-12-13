@@ -30,6 +30,7 @@ function load(file, overrides = {}) {
 const catalog = load("lib/catalog.ts");
 mocks["@/lib/catalog"] = catalog;
 mocks["@/lib/store-data"] = load("lib/store-data.ts");
+mocks["@/lib/invoices"] = load("lib/invoices.ts", { "./store-data": mocks["@/lib/store-data"] });
 mocks["./hero-layout"] = load("components/store/hero-layout.tsx", { "./hero-layout.module.css": {} });
 mocks["./product-gallery"] = load("components/store/product-gallery.tsx", { "./product-gallery.module.css": {} });
 const Storefront = load("components/store/storefront.tsx").default;
@@ -167,9 +168,9 @@ test("product delivery notice, accordion, and policy text follow the same switch
 
 test("bag delivery charges disappear and return with the GOD Button", () => {
   mode(false);
-  assert.ok(!render(Storefront, { collection: "bag" }).includes("Calculated at checkout"));
+  assert.ok(!render(Storefront, { collection: "bag" }).includes("Confirmed by the shop"));
   mode(true);
-  assert.ok(render(Storefront, { collection: "bag" }).includes("Calculated at checkout"));
+  assert.ok(render(Storefront, { collection: "bag" }).includes("Confirmed by the shop"));
 });
 
 test("direct delivery and both tracking URLs do not expose disabled details", () => {
@@ -201,7 +202,7 @@ test("delivery stays hidden until the saved setting has been read", () => {
   mode(true, false);
   assert.ok(!render(Storefront).includes("Delivery details"));
   assert.ok(!render(Storefront, { productSlug: "linen-shirt" }).includes("Delivery and Returns"));
-  assert.ok(!render(Storefront, { collection: "bag" }).includes("Calculated at checkout"));
+  assert.ok(!render(Storefront, { collection: "bag" }).includes("Confirmed by the shop"));
   assert.ok(render(InformationContent, { slug: "delivery-information" }).includes("INFORMATION CURRENTLY UNAVAILABLE"));
 });
 
