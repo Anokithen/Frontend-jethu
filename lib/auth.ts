@@ -1,4 +1,5 @@
 import type { Product } from "@/lib/catalog";
+import { isSeasonalEffectMode, type SeasonalEffectMode } from "@/lib/seasonal-effects";
 
 export type AuthUser = { id: number; name: string; email: string; phone?: string | null; role: "customer" | "admin"; is_banned?: boolean; created_at?: string };
 const configuredApiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
@@ -133,7 +134,8 @@ export async function getStorefrontSettings() {
   return {
     ...result,
     hero_image_urls: Array.isArray(result.hero_image_urls) ? result.hero_image_urls : result.hero_image_url ? [result.hero_image_url] : [],
-  } as { hero_image_url: string | null; hero_image_urls: string[]; prices_checkout_enabled: boolean };
+    seasonal_effect: isSeasonalEffectMode(result.seasonal_effect) ? result.seasonal_effect : "off",
+  } as { hero_image_url: string | null; hero_image_urls: string[]; prices_checkout_enabled: boolean; seasonal_effect: SeasonalEffectMode };
 }
 export async function savePricesCheckoutEnabled(enabled: boolean) {
   const result = await request("/admin/storefront-settings/prices-checkout", {
@@ -141,6 +143,14 @@ export async function savePricesCheckoutEnabled(enabled: boolean) {
     body: JSON.stringify({ enabled }),
   });
   return result.prices_checkout_enabled as boolean;
+}
+export async function saveSeasonalEffect(mode: SeasonalEffectMode): Promise<SeasonalEffectMode> {
+  const result = await request("/admin/storefront-settings/seasonal-effect", {
+    method: "PUT",
+    body: JSON.stringify({ mode }),
+  });
+  if (result.seasonal_effect !== mode) throw new Error("The server did not confirm the selected seasonal effect.");
+  return mode;
 }
 export async function saveStorefrontHeroImage(imageUrl: string, options: { operationId?: string; signal?: AbortSignal } = {}) {
   const result = await request("/admin/storefront-settings/hero-image", {

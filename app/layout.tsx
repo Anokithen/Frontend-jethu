@@ -8,6 +8,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { cn } from "@/lib/utils";
 import { StoreProvider } from "@/components/store/store-context";
 import { BrandIntro } from "@/components/store/brand-intro";
+import { SeasonalEffects } from "@/components/store/seasonal-effects";
 import { PwaManager } from "@/components/pwa/pwa-manager";
 
 export const metadata: Metadata = {
@@ -38,7 +39,7 @@ export default function RootLayout({
       className={cn("antialiased", "font-sans", nunitoSans.variable, notoSansHeading.variable)}
     >
       <body>
-        <ThemeProvider><StoreProvider><BrandIntro>{children}<PwaManager /></BrandIntro></StoreProvider></ThemeProvider>
+        <ThemeProvider><StoreProvider><BrandIntro>{children}<SeasonalEffects /><PwaManager /></BrandIntro></StoreProvider></ThemeProvider>
       </body>
     </html>
   )

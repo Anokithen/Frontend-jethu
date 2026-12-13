@@ -9,12 +9,20 @@ const secondImageUrl = "https://res.cloudinary.com/test/image/upload/v123/second
 const source = ts.transpileModule(readFileSync(new URL("../lib/auth.ts", import.meta.url), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText;
+const seasonalEffects = {};
+vm.runInNewContext(ts.transpileModule(readFileSync(new URL("../lib/seasonal-effects.ts", import.meta.url), "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS },
+}).outputText, { exports: seasonalEffects });
 
 function api(fetch, expire = false) {
   const exports = {};
   const timeouts = [];
   vm.runInNewContext(source, {
     exports, fetch, URL, Headers, FormData, Error, TypeError,
+    require: name => {
+      assert.equal(name, "@/lib/seasonal-effects");
+      return seasonalEffects;
+    },
     process: { env: { NEXT_PUBLIC_API_BASE_URL: "https://api.example.test/api/v1" } },
     window: { location: { origin: "https://shop.example.test" } },
     localStorage: { getItem: () => "admin-token" },
@@ -64,6 +72,28 @@ test("public settings support existing single-image backends", async () => {
   const client = api(async () => Response.json({ hero_image_url: imageUrl, prices_checkout_enabled: true }));
   const settings = await client.getStorefrontSettings();
   assert.deepEqual(Array.from(settings.hero_image_urls), [imageUrl]);
+  assert.equal(settings.seasonal_effect, "off");
+});
+
+test("the seasonal effect API publishes the selected mode and reads the public setting", async () => {
+  const client = api(async (url, options) => {
+    if (!options.method) return Response.json({ seasonal_effect: "winter" });
+    assert.match(url, /\/admin\/storefront-settings\/seasonal-effect$/);
+    assert.equal(options.method, "PUT");
+    assert.equal(options.headers.get("Authorization"), "Bearer admin-token");
+    assert.deepEqual(JSON.parse(options.body), { mode: "winter" });
+    return Response.json({ seasonal_effect: "winter" });
+  });
+  assert.equal(await client.saveSeasonalEffect("winter"), "winter");
+  assert.equal((await client.getStorefrontSettings()).seasonal_effect, "winter");
+});
+
+test("automatic seasonal effects switch at the start of a season in Sri Lanka", () => {
+  assert.equal(seasonalEffects.calendarSeason(new Date("2026-02-28T18:29:59Z")), "winter");
+  assert.equal(seasonalEffects.calendarSeason(new Date("2026-02-28T18:30:00Z")), "spring");
+  assert.equal(seasonalEffects.calendarSeason(new Date("2026-05-31T18:30:00Z")), "summer");
+  assert.equal(seasonalEffects.calendarSeason(new Date("2026-08-31T18:30:00Z")), "autumn");
+  assert.equal(seasonalEffects.calendarSeason(new Date("2026-11-30T18:30:00Z")), "winter");
 });
 
 test("publishing sends the uploaded URL with admin authentication", async () => {

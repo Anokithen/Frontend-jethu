@@ -18,7 +18,7 @@ function load(file, dependencies = {}, globals = {}) {
 }
 const data = load("lib/store-data.ts");
 const catalog = load("lib/catalog.ts");
-function mount(file, name, props, dependencies) {
+function mount(file, name, props, dependencies, browser = {}) {
   const hooks = [];
   let cursor, effects, tree;
   const react = {
@@ -44,8 +44,14 @@ function mount(file, name, props, dependencies) {
   };
   const Component = load(file, {
     react, "@/lib/catalog": catalog, "@/lib/store-data": data,
-    "next/link": "a", "./hero-image-settings": {}, "./image-upload-field": {}, ...dependencies,
-  }, { window: { confirm: () => true } })[name];
+    "next/link": "a", "./hero-image-settings": {}, "./seasonal-effect-settings": {}, "./image-upload-field": {}, ...dependencies,
+  }, {
+    window: {
+      confirm: () => true,
+      matchMedia: () => Object.assign(new EventTarget(), { matches: false }),
+      ...browser,
+    },
+  })[name];
   const nodes = node => !node || typeof node !== "object" ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
   function render() { cursor = 0; effects = []; tree = Component(props); effects.forEach(effect => effect()); }
   render();
@@ -234,6 +240,99 @@ test("admin edits and deletes persisted products regardless of their ID format",
     app.render();
     await app.find(node => node.type === "button" && node.props.children === "DELETE").props.onClick();
     assert.equal(deleted, product.id);
+  } finally { app.dispose(); }
+});
+
+test("admin catalog paginates, searches by SKU, and edits products from later pages", async () => {
+  const store = {
+    catalog: Array.from({ length: 22 }, (_, index) => ({
+      ...catalog.products[0], id: `item-${index}`, name: `Product ${String(index + 1).padStart(2, "0")}`,
+      sku: index === 21 ? "JF-LAST" : null,
+    })),
+    updateProduct(saved) { store.catalog = store.catalog.map(product => product.id === saved.id ? saved : product); },
+    deleteProduct(id) { store.catalog = store.catalog.filter(product => product.id !== id); },
+  };
+  const app = mount("components/store/account-admin.tsx", "AdminProductCatalogPage", {}, {
+    "./store-context": { useStore: () => store },
+    "@/lib/auth": { checkAdmin: async () => {}, updateCatalogProduct: async product => product, deleteCatalogProduct: async () => {} },
+  });
+  const cards = () => app.all(node => node.props?.className === "admin-product");
+  const button = label => app.find(node => node.type === "button" && node.props.children === label);
+  const search = value => {
+    app.find(node => node.props?.type === "search").props.onChange({ target: { value } });
+    app.render();
+  };
+  try {
+    await app.settle();
+    assert.equal(cards().length, 21);
+    button("Next").props.onClick();
+    app.render();
+    assert.equal(cards().length, 1);
+    assert.equal(cards()[0].key, "item-21");
+    search("jf-last");
+    assert.equal(cards()[0].key, "item-21");
+    button("EDIT").props.onClick();
+    app.render();
+    app.find(node => node.props?.["aria-describedby"] === "product-sku-help").props.onChange({ target: { value: "jf-renamed" } });
+    app.render();
+    await form(app).props.onSubmit({ preventDefault() {} });
+    app.render();
+    assert.equal(store.catalog.at(-1).sku, "JF-RENAMED");
+    assert.equal(cards()[0].key, "item-21");
+    await button("DELETE").props.onClick();
+    app.render();
+    assert.equal(cards().length, 21);
+    assert.equal(button("Next"), undefined);
+  } finally { app.dispose(); }
+});
+
+test("the mobile admin catalog shows ten products per page and keeps its place when resized", async () => {
+  const viewport = Object.assign(new EventTarget(), { matches: true });
+  const store = {
+    catalog: Array.from({ length: 31 }, (_, index) => ({
+      ...catalog.products[0], id: `item-${index}`, name: `Product ${String(index + 1).padStart(2, "0")}`,
+    })),
+    deleteProduct(id) { store.catalog = store.catalog.filter(product => product.id !== id); },
+  };
+  const app = mount("components/store/account-admin.tsx", "AdminProductCatalogPage", {}, {
+    "./store-context": { useStore: () => store },
+    "@/lib/auth": { checkAdmin: async () => {}, deleteCatalogProduct: async () => {} },
+  }, {
+    matchMedia(query) {
+      assert.equal(query, "(max-width: 700px)");
+      return viewport;
+    },
+  });
+  const cards = () => app.all(node => node.props?.className === "admin-product");
+  const button = label => app.find(node => node.type === "button" && node.props.children === label);
+  const next = () => { button("Next").props.onClick(); app.render(); };
+  const resize = matches => {
+    viewport.matches = matches;
+    viewport.dispatchEvent(new Event("change"));
+    app.render();
+  };
+  try {
+    await app.settle();
+    assert.equal(cards().length, 10);
+    next();
+    assert.equal(cards().length, 10);
+    assert.equal(cards()[0].key, "item-10");
+    next();
+    next();
+    assert.deepEqual(cards().map(card => card.key), ["item-30"]);
+    assert.equal(button("Next").props.disabled, true);
+    resize(false);
+    assert.equal(cards().length, 10);
+    assert.equal(cards()[0].key, "item-21");
+    resize(true);
+    assert.deepEqual(cards().map(card => card.key), ["item-30"]);
+    await button("DELETE").props.onClick();
+    app.render();
+    assert.equal(cards().length, 10);
+    assert.equal(cards()[0].key, "item-20");
+    button("Previous").props.onClick();
+    app.render();
+    assert.equal(cards()[0].key, "item-10");
   } finally { app.dispose(); }
 });
 

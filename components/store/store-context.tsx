@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { usePathname } from "next/navigation";
 import { products as demoProducts, type Product } from "@/lib/catalog";
 import { getAccessToken, getStorefrontSettings, getWishlist, listProducts, saveWishlist } from "@/lib/auth";
+import type { SeasonalEffectMode } from "@/lib/seasonal-effects";
 import { isProduct, readStoredArray } from "@/lib/store-data";
 
 type CartLine = { product: Product; size: string; quantity: number };
@@ -14,6 +15,7 @@ type StoreContextValue = {
   heroImageUrls: string[]; setHeroImageUrls: React.Dispatch<React.SetStateAction<string[]>>;
   pricesCheckoutEnabled: boolean; deliveryDetailsEnabled: boolean; settingsLoaded: boolean;
   setPricesCheckoutEnabled: React.Dispatch<React.SetStateAction<boolean>>;
+  seasonalEffect: SeasonalEffectMode; setSeasonalEffect: (mode: SeasonalEffectMode) => void;
   addProduct: (product: Product) => void; updateProduct: (product: Product) => void; deleteProduct: (id: string) => void;
   add: (product: Product, size: string) => void; remove: (id: string, size?: string) => void;
   setQuantity: (id: string, size: string, quantity: number) => void; toggleWish: (id: string) => void;
@@ -38,6 +40,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [heroImageUrls, updateHeroImageUrls] = useState<string[]>([]);
   const [pricesCheckoutEnabled, updatePricesCheckoutEnabled] = useState(true);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [seasonalEffect, updateSeasonalEffect] = useState<SeasonalEffectMode>("off");
   const settingsRevision = useRef(0);
   const setHeroImageUrls = useCallback<React.Dispatch<React.SetStateAction<string[]>>>(value => {
     settingsRevision.current += 1;
@@ -47,6 +50,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     settingsRevision.current += 1;
     updatePricesCheckoutEnabled(value);
     setSettingsLoaded(true);
+  }, []);
+  const setSeasonalEffect = useCallback((mode: SeasonalEffectMode) => {
+    settingsRevision.current += 1;
+    updateSeasonalEffect(mode);
   }, []);
   const [cartToast, setCartToast] = useState(false);
   const cartToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -118,6 +125,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (!active || requestId !== latestRequest || revision !== settingsRevision.current) return;
         updateHeroImageUrls(settings.hero_image_urls);
         updatePricesCheckoutEnabled(settings.prices_checkout_enabled !== false);
+        updateSeasonalEffect(settings.seasonal_effect);
         setSettingsLoaded(true);
       }).catch(() => {});
     };
@@ -192,6 +200,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<StoreContextValue>(() => ({
     cart: currentCart, wishlist, catalog, catalogLoading, catalogError, refreshCatalog, wishlistError, retryWishlist,
     heroImageUrls, setHeroImageUrls, settingsLoaded,
+    seasonalEffect, setSeasonalEffect,
     pricesCheckoutEnabled: settingsLoaded && pricesCheckoutEnabled,
     deliveryDetailsEnabled: settingsLoaded && pricesCheckoutEnabled, setPricesCheckoutEnabled,
     addProduct: product => { catalogMutation.current += 1; setCatalog(old => [...old.filter(p => p.id !== product.id), product]); },
@@ -221,7 +230,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setWishlist(next);
       persistWishlist(next);
     },
-  }), [currentCart, wishlist, catalog, catalogLoading, catalogError, refreshCatalog, wishlistError, retryWishlist, heroImageUrls, setHeroImageUrls, settingsLoaded, pricesCheckoutEnabled, setPricesCheckoutEnabled, persistWishlist]);
+  }), [currentCart, wishlist, catalog, catalogLoading, catalogError, refreshCatalog, wishlistError, retryWishlist, heroImageUrls, setHeroImageUrls, settingsLoaded, pricesCheckoutEnabled, setPricesCheckoutEnabled, seasonalEffect, setSeasonalEffect, persistWishlist]);
   return <StoreContext.Provider value={value}>{children}{cartToast && <div className="cart-toast" role="status" aria-live="polite"><span aria-hidden="true">✓</span>Added to cart</div>}</StoreContext.Provider>;
 }
 export function useStore() { const value = useContext(StoreContext); if (!value) throw new Error("StoreProvider is missing"); return value; }

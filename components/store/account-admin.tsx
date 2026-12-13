@@ -5,6 +5,7 @@ import { appendProductImageUrl, getProductImages, money, menProductTypes, womenP
 import { effectivePrice, isDiscountPercent } from "@/lib/store-data";
 import { useStore } from "./store-context";
 import { HeroImageSettings } from "./hero-image-settings";
+import { SeasonalEffectSettings } from "./seasonal-effect-settings";
 import { ImageUploadField } from "./image-upload-field";
 import { ApiError, getAccessToken, checkAdmin, createCatalogProduct, currentUser, deleteCatalogProduct, listUsers, listAdminOrders, signOut, updateCatalogProduct, getMyOrders, getUserActivity, setUserBanned, createOrder, savePricesCheckoutEnabled, type AuthUser } from "@/lib/auth";
 
@@ -97,8 +98,23 @@ export function AdminAccountsPage() {
   return <main className="page-shell admin-page"><p className="eyebrow">JETHU FASHION · ADMIN</p><h1>CUSTOMER ACCOUNTS</h1><p className="local-note">Review each customer’s saved wishlist and order history. Account suspension immediately revokes existing sessions.</p><div className="admin-toolbar"><h2>{users.length} ACCOUNTS</h2><Link className="button outline" href="/admin/panel">BACK TO DASHBOARD</Link></div>{notice&&<p className="admin-notice" role="status">{notice}</p>}<div className="account-admin-list">{users.map(user=><article className="profile-card account-admin-card" key={user.id}><div className="account-admin-heading"><div><h2>{user.name}</h2><p>{user.email}</p><p>Mobile: {user.phone || "Not provided"}</p><small>{user.role} · Joined {user.created_at?new Date(user.created_at).toLocaleDateString():"date unavailable"} · {user.is_banned?"Suspended":"Active"}</small></div><div className="account-admin-actions"><button className="button outline" onClick={()=>void showActivity(user.id)}>{selected===user.id?"HIDE ACTIVITY":"VIEW ACTIVITY"}</button>{user.role!=="admin"&&<button className={user.is_banned?"button dark":"button danger"} onClick={()=>void toggleBan(user)}>{user.is_banned?"RESTORE ACCESS":"SUSPEND ACCOUNT"}</button>}</div></div>{selected===user.id&&<div className="account-activity">{!activity[user.id]?activityErrors[user.id]?<p role="alert">{activityErrors[user.id]} <button className="text-button" onClick={()=>void showActivity(user.id,true)}>Try again</button></p>:<p>Loading account activity…</p>:<><section><h3>WISHLIST · {activity[user.id].wishlist.length}</h3>{activity[user.id].wishlist.length?<div className="account-wishlist-grid">{activity[user.id].wishlist.map((product,index)=><div className="account-wishlist-item" key={String(product.id||index)}>{product.image&&<img src={product.image} alt=""/>}<span>{product.name||"Saved product"}</span></div>)}</div>:<p>No saved wishlist items.</p>}</section><section><h3>ORDER HISTORY · {activity[user.id].orders.length}</h3>{activity[user.id].orders.length?activity[user.id].orders.map(order=><div className="admin-record" key={order.id}><b>{order.id}</b><span>{new Date(order.created).toLocaleDateString()}</span><span>{order.lines.map(line=>`${line.name}${line.size?` · ${line.size}`:""} × ${line.quantity}`).join(" · ")}</span><strong>{money(order.total)}</strong></div>):<p>No purchases recorded.</p>}</section></>}</div>}</article>)}</div>{!users.length&&<p>No accounts yet.</p>}<p className="admin-access"><Link href="/">Back to home</Link></p></main>;
 }
 
-type ProductDraft = Omit<Product, "id" | "price" | "discountPercent"> & { price: string; discountPercent: string };
-const blank = (): ProductDraft => ({ slug:"", name:"", category:"Women", productType:"", price:"0", discountPercent:"", image:"", images:[], color:"#c9ad6a", colorName:"Gold", sizes:[], isNew:true, description:"", material:"", fit:"Regular" });
+type ProductDraft = Omit<Product, "id" | "price" | "discountPercent" | "sku"> & { price: string; discountPercent: string; sku: string };
+const blank = (): ProductDraft => ({ slug:"", sku:"", name:"", category:"Women", productType:"", price:"0", discountPercent:"", image:"", images:[], color:"#c9ad6a", colorName:"Gold", sizes:[], isNew:true, description:"", material:"", fit:"Regular" });
+const MOBILE_CATALOG_QUERY = "(max-width: 700px)";
+const MOBILE_CATALOG_PAGE_SIZE = 10;
+const DESKTOP_CATALOG_PAGE_SIZE = 21;
+const ALL_CATEGORIES = "All categories";
+const adminCategories = ["Women", "Men", "Accessories", "Kids"];
+
+function matchesProductSearch(product: Product, query: string) {
+  return product.name.toLowerCase().includes(query) || Boolean(product.sku?.toLowerCase().includes(query));
+}
+
+function filterAdminCatalog(catalog: Product[], category: string, query: string) {
+  return catalog.filter(product =>
+    (category === ALL_CATEGORIES || product.category === category) && matchesProductSearch(product, query)
+  ).sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id));
+}
 export function AdminPage() {
   const { catalog, settingsLoaded, pricesCheckoutEnabled, setPricesCheckoutEnabled } = useStore();
   const [access, setAccess] = useState<"checking"|"allowed"|"denied">("checking");
@@ -107,13 +123,16 @@ export function AdminPage() {
   useEffect(() => { let active=true; checkAdmin().then(async()=>{const [users,orders]=await Promise.all([listUsers(),listAdminOrders()]);if(active){setCustomers(users);setAdminOrders(orders as Purchase[]);setAccess("allowed");}}).catch(()=>{if(active)setAccess("denied");}); return ()=>{active=false}; }, []);
   if(access==="checking") return <main className="page-shell"><p>Checking admin access…</p></main>;
   if(access==="denied") return <main className="page-shell"><p className="eyebrow">ADMIN AREA</p><h1>ADMIN SIGN IN REQUIRED</h1><p className="local-note">Sign in with an administrator account to open store management.</p><Link className="button dark" href="/account">SIGN IN</Link></main>;
-  return <main className="page-shell admin-page"><p className="eyebrow">JETHU FASHION · ADMIN</p><h1>STORE CONTROL CENTER</h1><p className="local-note">New and edited products are saved to the backend and shown across the storefront. New products are marked as new arrivals by default. Orders are recorded per customer account.</p><div className="admin-stats"><Link href="/admin/products" className="admin-stat-link"><b>{catalog.length}</b><span>Products · manage catalogue</span></Link><Link href="/admin/accounts" className="admin-stat-link"><b>{customers.length}</b><span>Accounts · manage</span></Link><div><b>{adminOrders.length}</b><span>Demo orders</span></div><div><b>{money(adminOrders.reduce((sum,o)=>sum+o.total,0))}</b><span>Demo revenue</span></div></div><div className="dashboard-grid"><section className="profile-card commerce-visibility-admin"><div className="admin-store-controls"><h2>GOD Button</h2><nav aria-label="Admin account and storefront"><Link className="button outline" href="/">BACK TO HOME</Link><Link className="button outline" href="/account">MY ACCOUNT</Link></nav></div><p>Control whether visitors can see product prices, delivery options and details, and access checkout across the website.</p><button type="button" className={pricesCheckoutEnabled ? "button dark" : "button outline"} disabled={savingCommerceSetting || !settingsLoaded} aria-pressed={pricesCheckoutEnabled} onClick={async()=>{const next=!pricesCheckoutEnabled;setSavingCommerceSetting(true);setCommerceNotice("");try{const saved=await savePricesCheckoutEnabled(next);setPricesCheckoutEnabled(saved);setCommerceNotice(saved?"Product prices, delivery details and checkout are visible.":"Product prices, delivery details and checkout are hidden from visitors.");}catch(error){setCommerceNotice(error instanceof Error?error.message:"Could not update the store setting.");}finally{setSavingCommerceSetting(false);}}}>{savingCommerceSetting?"SAVING…":pricesCheckoutEnabled?"GOD Button · ON":"GOD Button · OFF"}</button>{commerceNotice&&<p className="admin-notice" role="status">{commerceNotice}</p>}</section><SalesAreaChart orders={adminOrders}/><HeroImageSettings/><div className="dashboard-records"><section className="profile-card"><h2>RECENT DEMO ORDERS</h2>{adminOrders.length?adminOrders.slice(0,8).map(order=><div className="admin-record" key={order.id}><b>{order.id}</b><span>{order.email}</span><span>{new Date(order.created).toLocaleDateString()}</span><strong>{money(order.total)}</strong></div>):<p>Account order history is available in account management.</p>}</section><section className="profile-card"><h2>CUSTOMER ACCOUNTS</h2>{customers.length?customers.map(user=><div className="admin-record" key={user.email}><b>{user.name}</b><span>{user.email}</span><span>Mobile: {user.phone || "Not provided"}</span><span>{user.role}</span></div>):<p>No accounts registered yet.</p>}</section></div></div></main>;
+  return <main className="page-shell admin-page"><p className="eyebrow">JETHU FASHION · ADMIN</p><h1>STORE CONTROL CENTER</h1><p className="local-note">New and edited products are saved to the backend and shown across the storefront. New products are marked as new arrivals by default. Orders are recorded per customer account.</p><div className="admin-stats"><Link href="/admin/products" className="admin-stat-link"><b>{catalog.length}</b><span>Products · manage catalogue</span></Link><Link href="/admin/accounts" className="admin-stat-link"><b>{customers.length}</b><span>Accounts · manage</span></Link><div><b>{adminOrders.length}</b><span>Demo orders</span></div><div><b>{money(adminOrders.reduce((sum,o)=>sum+o.total,0))}</b><span>Demo revenue</span></div></div><div className="dashboard-grid"><section className="profile-card commerce-visibility-admin"><div className="admin-store-controls"><h2>GOD Button</h2><nav aria-label="Admin account and storefront"><Link className="button outline" href="/">BACK TO HOME</Link><Link className="button outline" href="/account">MY ACCOUNT</Link></nav></div><p>Control whether visitors can see product prices, delivery options and details, and access checkout across the website.</p><button type="button" className={pricesCheckoutEnabled ? "button dark" : "button outline"} disabled={savingCommerceSetting || !settingsLoaded} aria-pressed={pricesCheckoutEnabled} onClick={async()=>{const next=!pricesCheckoutEnabled;setSavingCommerceSetting(true);setCommerceNotice("");try{const saved=await savePricesCheckoutEnabled(next);setPricesCheckoutEnabled(saved);setCommerceNotice(saved?"Product prices, delivery details and checkout are visible.":"Product prices, delivery details and checkout are hidden from visitors.");}catch(error){setCommerceNotice(error instanceof Error?error.message:"Could not update the store setting.");}finally{setSavingCommerceSetting(false);}}}>{savingCommerceSetting?"SAVING…":pricesCheckoutEnabled?"GOD Button · ON":"GOD Button · OFF"}</button>{commerceNotice&&<p className="admin-notice" role="status">{commerceNotice}</p>}</section><SalesAreaChart orders={adminOrders}/><SeasonalEffectSettings/><HeroImageSettings/><div className="dashboard-records"><section className="profile-card"><h2>RECENT DEMO ORDERS</h2>{adminOrders.length?adminOrders.slice(0,8).map(order=><div className="admin-record" key={order.id}><b>{order.id}</b><span>{order.email}</span><span>{new Date(order.created).toLocaleDateString()}</span><strong>{money(order.total)}</strong></div>):<p>Account order history is available in account management.</p>}</section><section className="profile-card"><h2>CUSTOMER ACCOUNTS</h2>{customers.length?customers.map(user=><div className="admin-record" key={user.email}><b>{user.name}</b><span>{user.email}</span><span>Mobile: {user.phone || "Not provided"}</span><span>{user.role}</span></div>):<p>No accounts registered yet.</p>}</section></div></div></main>;
 }
 
 export function AdminProductCatalogPage() {
   const { catalog, catalogLoading, catalogError, refreshCatalog, addProduct, updateProduct, deleteProduct } = useStore();
   const [access, setAccess] = useState<"checking" | "allowed" | "denied">("checking");
-  const [category, setCategory] = useState("All categories");
+  const [category, setCategory] = useState(ALL_CATEGORIES);
+  const [search, setSearch] = useState("");
+  const [isMobile, setIsMobile] = useState(false);
+  const [pageAnchor, setPageAnchor] = useState(0);
   const [editing, setEditing] = useState<Product | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<ProductDraft>(blank);
@@ -128,21 +147,44 @@ export function AdminProductCatalogPage() {
   const [busy, setBusy] = useState(false);
   const [imageBusy, setImageBusy] = useState(false);
   const saving = useRef(false);
-  const filteredCatalog = catalogLoading || catalogError ? [] : category === "All categories" ? catalog : catalog.filter(product => product.category === category);
+  const formHeading = useRef<HTMLHeadingElement>(null);
+  const catalogHeading = useRef<HTMLHeadingElement>(null);
+  const query = search.trim().toLowerCase();
+  const filteredCatalog = useMemo(() => filterAdminCatalog(catalog, category, query), [catalog, category, query]);
+  const catalogReady = !catalogLoading && !catalogError;
+  const pageSize = isMobile ? MOBILE_CATALOG_PAGE_SIZE : DESKTOP_CATALOG_PAGE_SIZE;
+  const pageCount = Math.max(1, Math.ceil(filteredCatalog.length / pageSize));
+  // Anchor by product position so a viewport change keeps that product in view.
+  const currentPage = Math.min(Math.floor(pageAnchor / pageSize) + 1, pageCount);
+  const pageStart = (currentPage - 1) * pageSize;
+  const visibleProducts = filteredCatalog.slice(pageStart, pageStart + pageSize);
   const price = Number(form.price);
   const validPrice = !!form.price.trim() && Number.isInteger(price) && price >= 0 && price <= 100_000_000;
   const discountInput = form.discountPercent.trim();
   const discountPercent = Number(discountInput);
   const validDiscount = /^\d*$/.test(discountInput) && isDiscountPercent(discountPercent);
+  const legacyWithoutType = editing?.category === "Women" && !editing.productType && form.category === editing.category && !form.productType;
 
   useEffect(() => {
     checkAdmin().then(() => setAccess("allowed")).catch(() => setAccess("denied"));
   }, []);
 
+  useEffect(() => {
+    const viewport = window.matchMedia(MOBILE_CATALOG_QUERY);
+    const update = () => setIsMobile(viewport.matches);
+    viewport.addEventListener("change", update);
+    update();
+    return () => viewport.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (formOpen) formHeading.current?.focus();
+  }, [formOpen, editing]);
+
   function start(product?: Product) {
     if (busy || imageBusy) return;
     setEditing(product || null);
-    setForm(product ? { ...product, price: String(product.price), discountPercent: product.discountPercent ? String(product.discountPercent) : "", images: getProductImages(product) } : blank());
+    setForm(product ? { ...product, sku: product.sku ?? "", price: String(product.price), discountPercent: product.discountPercent ? String(product.discountPercent) : "", images: getProductImages(product) } : blank());
     setDraftPhotoUrl("");
     setSizesDraft(product?.sizes.join(", ") ?? "");
     setSizeEntryType("number");
@@ -151,6 +193,12 @@ export function AdminProductCatalogPage() {
     setSizeNotice("");
     setFormOpen(true);
     setNotice("");
+    formHeading.current?.focus();
+  }
+
+  function changePage(nextPage: number) {
+    setPageAnchor((nextPage - 1) * pageSize);
+    catalogHeading.current?.focus();
   }
 
   function updateDraft(changes: Partial<ProductDraft>) {
@@ -197,27 +245,32 @@ export function AdminProductCatalogPage() {
     setNotice("");
     const name = form.name.trim();
     if (!name) { setNotice("Enter a product name."); return; }
-    if (form.category === "Women" && !womenProductTypes.includes(form.productType as WomenProductType)) {
+    if (form.category === "Women" && !legacyWithoutType && !womenProductTypes.includes(form.productType as WomenProductType)) {
       setNotice("Choose a clothing type for this women's product.");
       return;
     }
     if (!validPrice) { setNotice("Enter a whole-number price between 0 and 100,000,000 LKR."); return; }
     if (!validDiscount) { setNotice("Enter a whole-number discount between 0 and 100%."); return; }
+    const sku = form.sku.trim();
+    if (sku && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(sku)) {
+      setNotice("SKU must start with a letter or number and use up to 64 letters, numbers, dots, hyphens, or underscores.");
+      return;
+    }
     const slug = form.slug.trim() || editing?.slug || "";
     if (slug === "." || slug === ".." || /[/\\\u0000-\u001f]/.test(slug) || slug.length > 160) { setNotice("Enter a slug of 1–160 characters without slashes."); return; }
     let product: Omit<Product, "id">;
     try {
       const size = pendingSize();
       const availableSizes = size && !sizes.includes(size) ? [...sizes, size] : sizes;
-      if (!availableSizes.length || availableSizes.length > 20 || availableSizes.some(item => item.length > 30)) {
+      if ((!availableSizes.length && editing?.sizes.length !== 0) || availableSizes.length > 20 || availableSizes.some(item => item.length > 30)) {
         throw new Error("Add 1–20 available sizes, up to 30 characters each.");
       }
       const gallery = getProductImages(form);
       const images = draftPhotoUrl.trim() ? appendProductImageUrl(gallery, draftPhotoUrl) : gallery;
       if (!images.length) throw new Error("Add at least one product photo before saving.");
       product = {
-        ...form, name, price, discountPercent, slug, images, image: images[0].url, sizes: availableSizes,
-        productType: ["Women", "Men"].includes(form.category) ? form.productType || null : null,
+        ...form, name, price, discountPercent, slug, sku: sku ? sku.toUpperCase() : null, images, image: images[0].url, sizes: availableSizes,
+        productType: legacyWithoutType ? undefined : ["Women", "Men"].includes(form.category) ? form.productType || null : null,
       };
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Check the product details and try again.");
@@ -229,10 +282,17 @@ export function AdminProductCatalogPage() {
       const saved = editing ? await updateCatalogProduct({ ...product, id: editing.id }) : await createCatalogProduct(product);
       if (editing) updateProduct(saved);
       else addProduct(saved);
-      if (category !== "All categories" && category !== saved.category) setCategory(saved.category);
+      const nextCategory = category === ALL_CATEGORIES ? category : saved.category;
+      const nextQuery = matchesProductSearch(saved, query) ? query : "";
+      setCategory(nextCategory);
+      if (nextQuery !== query) setSearch("");
+      const updatedCatalog = [...catalog.filter(item => item.id !== saved.id), saved];
+      const savedIndex = filterAdminCatalog(updatedCatalog, nextCategory, nextQuery).findIndex(item => item.id === saved.id);
+      setPageAnchor(Math.max(0, savedIndex));
       setFormOpen(false);
       setEditing(null);
       setNotice("Product saved to the catalogue.");
+      catalogHeading.current?.focus();
     } catch (error) {
       setNotice(error instanceof ApiError && error.code === "slug_exists" && slug
         ? `The slug “${slug}” is already in use. Enter a different slug and save again.`
@@ -243,19 +303,49 @@ export function AdminProductCatalogPage() {
     }
   }
 
+  async function removeProduct(product: Product) {
+    if (busy || imageBusy || !window.confirm(`Delete ${product.name}?`)) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      await deleteCatalogProduct(product.id);
+      deleteProduct(product.id);
+      setPageAnchor(anchor => Math.min(anchor, Math.max(0, filteredCatalog.length - 2)));
+      if (editing?.id === product.id) {
+        setFormOpen(false);
+        setEditing(null);
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not delete product.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (access === "checking") return <main className="page-shell"><p>Checking admin access…</p></main>;
   if (access === "denied") return <main className="page-shell"><h1>ADMIN SIGN IN REQUIRED</h1><Link className="button dark" href="/login">SIGN IN</Link></main>;
-  return <main className="page-shell admin-page"><Link className="button outline" href="/admin/panel">← BACK TO ADMIN PANEL</Link><p className="eyebrow">JETHU FASHION · ADMIN</p><h1>PRODUCT CATALOGUE</h1><div className="admin-toolbar"><h2>{filteredCatalog.length} PRODUCTS</h2><label className="catalog-filter-label">CATEGORY<select aria-label="Filter product category" value={category} onChange={event => setCategory(event.target.value)}>{["All categories","Women","Men","Accessories","Kids"].map(value => <option key={value}>{value}</option>)}</select></label><button className="button dark" disabled={busy || imageBusy} onClick={() => start()}>+ ADD PRODUCT</button></div>
+  return <main className="page-shell admin-page"><Link className="button outline" href="/admin/panel">← BACK TO ADMIN PANEL</Link><p className="eyebrow">JETHU FASHION · ADMIN</p><h1>PRODUCT CATALOGUE</h1>
+    <div className="admin-toolbar">
+      <h2 ref={catalogHeading} tabIndex={-1}>{catalogReady ? `${filteredCatalog.length} PRODUCTS` : "PRODUCTS"}</h2>
+      <label className="catalog-search-label">SEARCH<input type="search" placeholder="Product name or SKU" disabled={busy} value={search} onChange={event => { setSearch(event.target.value); setPageAnchor(0); }}/></label>
+      <label className="catalog-filter-label">CATEGORY<select aria-label="Filter product category" disabled={busy} value={category} onChange={event => { setCategory(event.target.value); setPageAnchor(0); }}>{[ALL_CATEGORIES, ...adminCategories].map(value => <option key={value}>{value}</option>)}</select></label>
+      <button type="button" className="button dark" disabled={busy || imageBusy} onClick={() => start()}>+ ADD PRODUCT</button>
+    </div>
     {catalogLoading && <p role="status">Loading catalogue…</p>}{catalogError && <p role="alert">{catalogError} <button onClick={refreshCatalog}>Try again</button></p>}{!formOpen && notice && <p className="admin-notice" role="status">{notice}</p>}
     {formOpen && <form className="admin-form" onSubmit={save} noValidate>
+      <h2 ref={formHeading} tabIndex={-1}>{editing ? `Edit ${editing.name}` : "Add product"}</h2>
       <div className="form-grid">
         <label>Product name<input required maxLength={160} value={form.name} onChange={event => updateDraft({ name: event.target.value })}/></label>
+        <div className="product-sku-field">
+          <label>SKU (optional)<input maxLength={64} autoCapitalize="characters" spellCheck={false} aria-describedby="product-sku-help" value={form.sku} onChange={event => updateDraft({ sku: event.target.value })}/></label>
+          <small id="product-sku-help">Use a unique code, such as JF-DRESS-001.</small>
+        </div>
         <label>Slug (optional)<input maxLength={160} value={form.slug} onChange={event => updateDraft({ slug: event.target.value })} placeholder={editing ? editing.slug : "Generated from the product name"}/></label>
         <label>Category<select value={form.category} onChange={event => updateDraft({ category: event.target.value, productType: "" })}>
-          {["Women", "Men", "Accessories", "Kids"].map(value => <option key={value}>{value}</option>)}
+          {adminCategories.map(value => <option key={value}>{value}</option>)}
         </select></label>
-        {["Women", "Men"].includes(form.category) && <label>Clothing type<select required={form.category === "Women"} value={form.productType ?? ""} onChange={event => updateDraft({ productType: event.target.value as Product["productType"] })}>
-          <option value="" disabled={form.category === "Women"}>Select clothing type</option>
+        {["Women", "Men"].includes(form.category) && <label>Clothing type<select required={form.category === "Women" && !legacyWithoutType} value={form.productType ?? ""} onChange={event => updateDraft({ productType: event.target.value as Product["productType"] })}>
+          <option value="" disabled={form.category === "Women" && !legacyWithoutType}>Select clothing type</option>
           {(form.category === "Women" ? womenProductTypes : menProductTypes).map(type => <option key={type} value={type}>{type}</option>)}
         </select></label>}
         <label className="product-regular-price-field">Regular price (LKR)<input required type="number" min="0" max="100000000" step="1" value={form.price} onChange={event => updateDraft({ price: event.target.value })}/></label>
@@ -302,7 +392,29 @@ export function AdminProductCatalogPage() {
         <button type="button" className="button outline" disabled={busy} onClick={() => setFormOpen(false)}>CANCEL</button>
       </div>
     </form>}
-    <div className="admin-list">{filteredCatalog.map(product => <article className="admin-product" key={product.id}><img src={product.image} alt=""/><div><b><Link href={"/admin/panel/products/"+encodeURIComponent(product.slug)}>{product.name}</Link></b><small>{product.category}{product.productType ? ` · ${product.productType}` : ""} · {money(effectivePrice(product))}{product.discountPercent ? ` (${product.discountPercent}% off ${money(product.price)})` : ""} · {product.sizes.join(", ")}</small></div><div className="admin-product-actions"><button className="button outline" disabled={busy || imageBusy} onClick={() => start(product)}>EDIT</button><button className="delete-button" disabled={busy || imageBusy} onClick={async () => { if (busy || imageBusy) return; if (!window.confirm(`Delete ${product.name}?`)) return; setBusy(true); try { await deleteCatalogProduct(product.id); deleteProduct(product.id); } catch (error) { setNotice(error instanceof Error ? error.message : "Could not delete product."); } finally { setBusy(false); } }}>DELETE</button></div></article>)}</div>
+    {catalogReady && (filteredCatalog.length ? <>
+      <p className="admin-page-summary" role="status">Showing {pageStart + 1}–{pageStart + visibleProducts.length} of {filteredCatalog.length}</p>
+      <div className="admin-list">
+        {visibleProducts.map(product => <article className="admin-product" key={product.id}>
+          <img src={product.image} alt="" loading="lazy" decoding="async"/>
+          <div className="admin-product-copy">
+            <b><Link className="admin-product-open" href={"/admin/panel/products/" + encodeURIComponent(product.slug)}>{product.name}</Link></b>
+            <small className="admin-product-sku" title={product.sku ?? undefined}>{product.sku ? `SKU ${product.sku}` : "SKU not assigned"}</small>
+            <small>{product.category}{product.productType ? ` · ${product.productType}` : ""}</small>
+            <small>{money(effectivePrice(product))}{product.discountPercent ? ` · ${product.discountPercent}% off` : ""}</small>
+          </div>
+          <div className="admin-product-actions">
+            <button type="button" className="button outline" aria-label={`Edit ${product.name}`} disabled={busy || imageBusy} onClick={() => start(product)}>EDIT</button>
+            <button type="button" className="delete-button" aria-label={`Delete ${product.name}`} disabled={busy || imageBusy} onClick={() => removeProduct(product)}>DELETE</button>
+          </div>
+        </article>)}
+      </div>
+      {pageCount > 1 && <nav className="admin-catalog-pagination" aria-label="Product catalogue pagination">
+        <button type="button" className="button outline" disabled={currentPage === 1 || busy} onClick={() => changePage(currentPage - 1)}>Previous</button>
+        <span>Page {currentPage} of {pageCount}</span>
+        <button type="button" className="button outline" disabled={currentPage === pageCount || busy} onClick={() => changePage(currentPage + 1)}>Next</button>
+      </nav>}
+    </> : <p role="status">{search.trim() || category !== ALL_CATEGORIES ? "No products match your filters." : "The catalogue is empty."}</p>)}
   </main>;
 }
 
