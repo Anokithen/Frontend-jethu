@@ -47,6 +47,20 @@ function mode(enabled, loaded = true) {
 }
 const render = (Component, props = {}) => renderToStaticMarkup(React.createElement(Component, props));
 
+test("Contact Us uses the shop address and phone numbers from About Us", () => {
+  mode(false);
+  const contact = render(InformationContent, { slug: "contact-us" });
+  const about = render(InformationContent, { slug: "about-us" });
+  assert.match(contact, /<h1>Contact Us<\/h1>/);
+  for (const html of [contact, about]) {
+    assert.ok(html.includes("No. 24, Kalikovil Road, Kurumankadu, Vavuniya, Sri Lanka"));
+    assert.ok(html.includes("https://maps.google.com/?q=No.%2024%2C"));
+    assert.ok(html.includes('href="tel:+94770268143"'));
+    assert.ok(html.includes('href="tel:+94742822901"'));
+  }
+  assert.ok(about.includes('href="/pages/contact-us"'));
+});
+
 test("sale collection, product details and bag display the discounted prices", () => {
   mode(true);
   const discounted = { ...catalog.products[0], price: 2000, discountPercent: 25 };

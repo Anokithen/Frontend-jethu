@@ -4,6 +4,13 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useStore } from "./store-context";
 
+const shopAddress = "No. 24, Kalikovil Road, Kurumankadu, Vavuniya, Sri Lanka";
+const shopMapUrl = `https://maps.google.com/?q=${encodeURIComponent(shopAddress)}`;
+const shopPhones = [
+  { number: "077 026 8143", href: "tel:+94770268143" },
+  { number: "074 282 2901", href: "tel:+94742822901" },
+];
+
 const copy: Record<string, { title: string; body: ReactNode; deliveryBody?: string; requiresDelivery?: boolean }> = {
   "instagram": { title: "INSTAGRAM", body: "Our verified Instagram page will be linked here when it is confirmed. For now, visit Contact Us for support updates." },
   "facebook": { title: "FACEBOOK", body: "Our verified Facebook page will be linked here when it is confirmed. For now, visit Contact Us for support updates." },
@@ -12,15 +19,29 @@ const copy: Record<string, { title: string; body: ReactNode; deliveryBody?: stri
     title: "About Us – Jethu Fashion",
     body: <>
       <p>Welcome to <strong>Jethu Fashion</strong>, one of the best fashion and clothing stores in Vavuniya, Sri Lanka! We offer a wide collection of stylish, trendy, and high-quality clothing for everyone, regardless of age or gender. From everyday casual wear to fashionable outfits for special occasions, we aim to bring you the latest styles at affordable prices. At Jethu Fashion, customer satisfaction, quality, and style are our top priorities. Visit us and discover the perfect outfit that matches your style!</p>
-      <p><strong>Our Location:</strong><br/><a className="underline underline-offset-4" href="https://maps.google.com/?q=No.+24,+Kalikovil+Road,+Kurumankadu,+Vavuniya,+Sri+Lanka" target="_blank" rel="noopener noreferrer">No. 24, Kalikovil Road, Kurumankadu, Vavuniya, Sri Lanka.</a></p>
+      <p><strong>Our Location:</strong><br/><a className="underline underline-offset-4" href={shopMapUrl} target="_blank" rel="noopener noreferrer">{shopAddress}.</a></p>
       <p>
-        <strong>Contact Us:</strong><br/>
-        <a className="underline underline-offset-4" href="tel:+94770268143">077 026 8143</a><br/>
-        <a className="underline underline-offset-4" href="tel:+94742822901">074 282 2901</a>
+        <strong><Link className="underline underline-offset-4" href="/pages/contact-us">Contact Us</Link>:</strong><br/>
+        {shopPhones.map(({ number, href }, index) => <span key={href}>{index > 0 && <br/>}<a className="underline underline-offset-4" href={href}>{number}</a></span>)}
       </p>
     </>,
   },
-  "contact-us": { title: "CONTACT US", body: "Our customer care contact details are being configured. Please check back soon for verified support channels." },
+  "contact-us": {
+    title: "Contact Us",
+    body: <div className="contact-details">
+      <section className="contact-card">
+        <h2>Call us</h2>
+        <ul className="contact-numbers">
+          {shopPhones.map(({ number, href }) => <li key={href}><a className="button outline" href={href} aria-label={`Call ${number}`}>{number}</a></li>)}
+        </ul>
+      </section>
+      <section className="contact-card">
+        <h2>Visit our shop</h2>
+        <address><strong>Jethu Fashion</strong><br/>{shopAddress}</address>
+        <a className="button outline" href={shopMapUrl} target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
+      </section>
+    </div>,
+  },
   "faqs": { title: "FREQUENTLY ASKED QUESTIONS", body: "Sizing, garment care and exchange information will be published here once confirmed by the business.", deliveryBody: "Order, delivery, payment, sizing and exchange information will be published here once confirmed by the business." },
   "size-guide": { title: "SIZE GUIDE", body: "Garment-specific measurements are being prepared. Please use the available product size selector and contact customer care before ordering if you need fit guidance. No unverified measurements are shown." },
   "delivery-information": { title: "DELIVERY INFORMATION", body: "Island-wide delivery options and charges will be displayed at checkout once the delivery service and rates are configured.", requiresDelivery: true },

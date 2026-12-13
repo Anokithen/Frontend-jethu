@@ -122,6 +122,12 @@ button svg, a svg { flex-shrink: 0; }
 .info-header { flex-wrap: wrap; height: auto; min-height: 78px; padding-block: 12px; }
 .info-header > a:last-child { font-size: 14px; }
 .info-page { max-width: 900px; }
+.contact-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; margin-block: 24px 32px; }
+.contact-card { display: grid; align-content: start; justify-items: start; gap: 14px; padding: clamp(16px, 3vw, 28px); border: 1px solid var(--line); background: var(--card); }
+.contact-card h2 { margin: 0; font-size: 20px; }
+.contact-card address { font-style: normal; overflow-wrap: anywhere; }
+.contact-numbers { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.contact-card .button { min-height: 44px; }
 .auth-brand { display: none; }
 .auth-intro, .auth-content { width: min(100%, 460px); }
 @media (max-width: 1279px) {
