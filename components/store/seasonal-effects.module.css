@@ -31,6 +31,7 @@
 .particle {
   position: absolute;
   top: -18px;
+  width: var(--particle-size);
   aspect-ratio: 1;
   border-radius: 50%;
   background: #fff;
@@ -38,6 +39,36 @@
   box-shadow: 0 0 4px #5c7d9e80;
   animation: fall linear infinite;
 }
+
+.overlay[data-season="winter"] .particle {
+  color: #a9dcff;
+  --branch-up: linear-gradient(45deg, transparent 39%, currentColor 40% 60%, transparent 61%);
+  --branch-down: linear-gradient(-45deg, transparent 39%, currentColor 40% 60%, transparent 61%);
+  --snowflake-arm:
+    linear-gradient(currentColor, currentColor) center / 9% 100% no-repeat,
+    var(--branch-up) 38% 13% / 20% 20% no-repeat,
+    var(--branch-down) 62% 13% / 20% 20% no-repeat,
+    var(--branch-down) 38% 87% / 20% 20% no-repeat,
+    var(--branch-up) 62% 87% / 20% 20% no-repeat;
+  top: -28px;
+  width: calc(var(--particle-size) * 2 + 4px);
+  border-radius: 0;
+  background: var(--snowflake-arm);
+  box-shadow: none;
+  filter: drop-shadow(0 0 1px #39769e);
+  opacity: .9;
+}
+
+.overlay[data-season="winter"] .particle::before,
+.overlay[data-season="winter"] .particle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--snowflake-arm);
+}
+
+.overlay[data-season="winter"] .particle::before { transform: rotate(60deg); }
+.overlay[data-season="winter"] .particle::after { transform: rotate(-60deg); }
 
 .overlay[data-season="spring"] .particle {
   aspect-ratio: .68;

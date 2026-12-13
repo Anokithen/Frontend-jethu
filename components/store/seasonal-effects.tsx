@@ -10,7 +10,7 @@ const particles = Array.from({ length: 28 }, (_, index) => {
   const duration = 12 + (index * 7) % 15;
   return {
     left: `${(index * 37) % 100}%`,
-    width: `${4 + (index * 5) % 8}px`,
+    "--particle-size": `${4 + (index * 5) % 8}px`,
     animationDuration: `${duration}s`,
     animationDelay: `-${((index * 13) % 28) * duration / 28}s`,
     "--drift": `${(index * 11) % 20 - 10}vw`,
