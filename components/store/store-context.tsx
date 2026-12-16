@@ -125,7 +125,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const revision = settingsRevision.current;
       getStorefrontSettings().then(settings => {
         if (!active || requestId !== latestRequest || revision !== settingsRevision.current) return;
-        updateHeroImageUrls(settings.hero_image_urls);
+        updateHeroImageUrls(settings.hero_slide_urls);
         updatePricesCheckoutEnabled(settings.prices_checkout_enabled !== false);
         updateSeasonalEffect(settings.seasonal_effect);
         setSettingsLoaded(true);

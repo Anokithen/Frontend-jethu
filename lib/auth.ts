@@ -1,4 +1,5 @@
 import type { Product } from "@/lib/catalog";
+import { heroVideoPoster } from "@/lib/hero-image";
 import { isSeasonalEffectMode, type SeasonalEffectMode } from "@/lib/seasonal-effects";
 import type { CheckoutLine, Invoice, InvoiceSummary, PurchaseMethod } from "@/lib/invoices";
 
@@ -158,13 +159,24 @@ export async function uploadProductImage(file: File, signal?: AbortSignal) {
   }
   return payload.image_url;
 }
+export async function uploadHomepageVideo(file: File, signal?: AbortSignal) {
+  const form = new FormData();
+  form.append("video", file);
+  const payload = await request("/admin/storefront-settings/hero-video", { method: "POST", body: form, signal }, 45000);
+  if (typeof payload.video_url !== "string" || !heroVideoPoster(payload.video_url)) {
+    throw new Error("The upload did not return a valid Cloudinary video URL. Please try again.");
+  }
+  return payload.video_url;
+}
 export async function getStorefrontSettings() {
   const result = await request("/storefront/settings");
+  const images = Array.isArray(result.hero_image_urls) ? result.hero_image_urls : result.hero_image_url ? [result.hero_image_url] : [];
   return {
     ...result,
-    hero_image_urls: Array.isArray(result.hero_image_urls) ? result.hero_image_urls : result.hero_image_url ? [result.hero_image_url] : [],
+    hero_image_urls: images,
+    hero_slide_urls: Array.isArray(result.hero_slide_urls) ? result.hero_slide_urls : images,
     seasonal_effect: isSeasonalEffectMode(result.seasonal_effect) ? result.seasonal_effect : "off",
-  } as { hero_image_url: string | null; hero_image_urls: string[]; prices_checkout_enabled: boolean; seasonal_effect: SeasonalEffectMode };
+  } as { hero_image_url: string | null; hero_image_urls: string[]; hero_slide_urls: string[]; prices_checkout_enabled: boolean; seasonal_effect: SeasonalEffectMode };
 }
 export async function savePricesCheckoutEnabled(enabled: boolean) {
   const result = await request("/admin/storefront-settings/prices-checkout", {
@@ -203,16 +215,17 @@ export async function cancelStorefrontHeroImage(operationId: string, signal?: Ab
   }
   return result.hero_image_url as string | null;
 }
-export async function saveStorefrontHeroImages(imageUrls: string[], options: { operationId: string; signal?: AbortSignal }) {
+export async function saveStorefrontHeroImages(slideUrls: string[], options: { operationId: string; signal?: AbortSignal }) {
   const result = await request("/admin/storefront-settings/hero-image", {
     method: "PUT",
-    body: JSON.stringify({ image_urls: imageUrls, operation_id: options.operationId }),
+    body: JSON.stringify({ image_urls: slideUrls, operation_id: options.operationId }),
     signal: options.signal,
   });
-  if (!Array.isArray(result.hero_image_urls) || JSON.stringify(result.hero_image_urls) !== JSON.stringify(imageUrls)) {
-    throw new Error("The server did not confirm all homepage images. Please try publishing again.");
+  const confirmed = result.hero_slide_urls ?? result.hero_image_urls;
+  if (!Array.isArray(confirmed) || JSON.stringify(confirmed) !== JSON.stringify(slideUrls)) {
+    throw new Error("The server did not confirm all homepage slides. Please try publishing again.");
   }
-  return result.hero_image_urls as string[];
+  return confirmed as string[];
 }
 export async function cancelStorefrontHeroImages(operationId: string, signal?: AbortSignal) {
   const result = await request("/admin/storefront-settings/hero-image/cancel", {
@@ -220,9 +233,10 @@ export async function cancelStorefrontHeroImages(operationId: string, signal?: A
     body: JSON.stringify({ operation_id: operationId }),
     signal,
   });
-  if (result.cancelled !== true || !Array.isArray(result.hero_image_urls) || !result.hero_image_urls.every((url: unknown) => typeof url === "string")) {
+  const restored = result.hero_slide_urls ?? result.hero_image_urls;
+  if (result.cancelled !== true || !Array.isArray(restored) || !restored.every((url: unknown) => typeof url === "string")) {
     throw new Error("The server did not confirm slideshow cancellation. Please try cancelling again.");
   }
-  return result.hero_image_urls as string[];
+  return restored as string[];
 }
 export function signOut() { try { localStorage.removeItem("jf-access-token"); localStorage.removeItem("jf-customer"); localStorage.removeItem("jf-wishlist"); } finally { if(typeof window!=="undefined") window.dispatchEvent(new Event("jf-session-change")); } }

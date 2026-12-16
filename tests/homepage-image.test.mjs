@@ -6,13 +6,19 @@ import ts from "typescript";
 
 const imageUrl = "https://res.cloudinary.com/test/image/upload/v123/homepage.jpg";
 const secondImageUrl = "https://res.cloudinary.com/test/image/upload/v123/second.jpg";
+const videoUrl = "https://res.cloudinary.com/test/video/upload/v123/homepage/clip.mp4";
 const source = ts.transpileModule(readFileSync(new URL("../lib/auth.ts", import.meta.url), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText;
-const seasonalEffects = {};
-vm.runInNewContext(ts.transpileModule(readFileSync(new URL("../lib/seasonal-effects.ts", import.meta.url), "utf8"), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS },
-}).outputText, { exports: seasonalEffects });
+function loadLibrary(name) {
+  const exports = {};
+  vm.runInNewContext(ts.transpileModule(readFileSync(new URL(`../lib/${name}.ts`, import.meta.url), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS },
+  }).outputText, { exports });
+  return exports;
+}
+const seasonalEffects = loadLibrary("seasonal-effects");
+const heroImages = loadLibrary("hero-image");
 
 function api(fetch, expire = false) {
   const exports = {};
@@ -20,6 +26,7 @@ function api(fetch, expire = false) {
   vm.runInNewContext(source, {
     exports, fetch, URL, Headers, FormData, Error, TypeError,
     require: name => {
+      if (name === "@/lib/hero-image") return heroImages;
       assert.equal(name, "@/lib/seasonal-effects");
       return seasonalEffects;
     },
@@ -72,7 +79,27 @@ test("public settings support existing single-image backends", async () => {
   const client = api(async () => Response.json({ hero_image_url: imageUrl, prices_checkout_enabled: true }));
   const settings = await client.getStorefrontSettings();
   assert.deepEqual(Array.from(settings.hero_image_urls), [imageUrl]);
+  assert.deepEqual(Array.from(settings.hero_slide_urls), [imageUrl]);
   assert.equal(settings.seasonal_effect, "off");
+});
+
+test("video upload uses the admin endpoint and mixed slides round-trip in their original order", async () => {
+  const slides = [videoUrl, imageUrl, secondImageUrl];
+  const response = { hero_slide_urls: slides, hero_image_urls: slides.slice(1) };
+  const client = api(async (url, options) => {
+    if (url.endsWith("/hero-video")) {
+      assert.equal(options.method, "POST");
+      assert.equal(options.headers.get("Authorization"), "Bearer admin-token");
+      assert.equal(options.body.get("video").name, "clip.mp4");
+      return Response.json({ video_url: videoUrl }, { status: 201 });
+    }
+    if (options.method === "PUT") assert.deepEqual(JSON.parse(options.body).image_urls, slides);
+    return Response.json({ ...response, cancelled: true });
+  });
+  assert.equal(await client.uploadHomepageVideo(new File(["video"], "clip.mp4", { type: "video/mp4" })), videoUrl);
+  assert.deepEqual(Array.from(await client.saveStorefrontHeroImages(slides, { operationId: "test" })), slides);
+  assert.deepEqual(Array.from(await client.cancelStorefrontHeroImages("test")), slides);
+  assert.deepEqual(Array.from((await client.getStorefrontSettings()).hero_slide_urls), slides);
 });
 
 test("the seasonal effect API publishes the selected mode and reads the public setting", async () => {

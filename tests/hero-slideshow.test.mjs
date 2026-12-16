@@ -10,6 +10,7 @@ const source = ts.transpileModule(readFileSync(new URL("../components/store/hero
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
 }).outputText;
 const heroImages = {};
+const videoUrl = "https://res.cloudinary.com/shop/video/upload/v123/homepage/clip.mp4";
 vm.runInNewContext(ts.transpileModule(readFileSync(new URL("../lib/hero-image.ts", import.meta.url), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS },
 }).outputText, { exports: heroImages });
@@ -20,6 +21,11 @@ function mount(images = ["first.jpg", "second.jpg", "third.jpg"], reduced = fals
   const motion = Object.assign(new EventTarget(), { matches: reduced });
   const document = Object.assign(new EventTarget(), { hidden: false });
   const intro = { visible: false };
+  const media = {
+    paused: true, ended: false, plays: 0,
+    play() { this.paused = false; this.plays++; return Promise.resolve(); },
+    pause() { this.paused = true; },
+  };
   const react = {
     useState(initial) {
       const state = hooks[cursor++] ??= { value: typeof initial === "function" ? initial() : initial };
@@ -37,7 +43,7 @@ function mount(images = ["first.jpg", "second.jpg", "third.jpg"], reduced = fals
   const exports = {};
   const mocks = {
     react, "next/image": "img",
-    "@tabler/icons-react": { IconChevronLeft: "left-icon", IconChevronRight: "right-icon" },
+    "@tabler/icons-react": { IconChevronLeft: "left-icon", IconChevronRight: "right-icon", IconPlayerPlay: "play-icon", IconPlayerPause: "pause-icon" },
     "./brand-intro": { useBrandIntroVisible: () => intro.visible },
     "./store-context": { DEFAULT_HERO_IMAGE_URL: "default.jpg" },
     "@/lib/hero-image": heroImages,
@@ -51,14 +57,23 @@ function mount(images = ["first.jpg", "second.jpg", "third.jpg"], reduced = fals
       observe() {}
       disconnect() {}
     },
-    setTimeout(callback, delay) { assert.equal(delay, 3000); timers.set(++timerId, callback); return timerId; },
+    setTimeout(callback, delay) { assert.ok([0, 3000].includes(delay)); timers.set(++timerId, callback); return timerId; },
     clearTimeout(id) { timers.delete(id); },
   });
   const nodes = node => !node || typeof node !== "object" ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
-  function render() { cursor = 0; effects = []; tree = exports.HeroSlideshow({ images }); effects.forEach(effect => effect()); }
+  const currentVideo = () => nodes(tree).find(node => node.type === "video")?.props;
+  function render() {
+    const previous = currentVideo();
+    cursor = 0; effects = []; tree = exports.HeroSlideshow({ images });
+    if (previous) previous.ref.current = null;
+    const video = currentVideo();
+    if (video) video.ref.current = media;
+    effects.forEach(effect => effect());
+  }
   render();
   return {
-    timers, motion, document, intro, render,
+    timers, motion, document, intro, render, media,
+    video: currentVideo,
     current: () => nodes(tree).find(node => node.type === "img" && !node.props["aria-hidden"]).props,
     buttons: () => nodes(tree).filter(node => node.type === "button"),
     backgrounds: () => nodes(tree).filter(node => node.type === "img" && node.props.alt === ""),
@@ -189,4 +204,52 @@ test("previously published editor crops also remove baked-in margins", () => {
   const src = "https://res.cloudinary.com/shop/image/upload/v123/homepage/photo.webp";
   const app = mount([src + "#jethu-editor-crop"]);
   try { assert.equal(app.current().src, src.replace("/upload/", "/upload/e_trim:10/")); } finally { app.dispose(); }
+});
+
+test("mixed slides load the video only when active and advance after it ends", () => {
+  const app = mount(["first.jpg", videoUrl, "last.jpg"]);
+  try {
+    app.visible(true);
+    app.load();
+    assert.equal(app.video(), undefined);
+    app.advance();
+    assert.equal(app.video().src, videoUrl);
+    assert.equal(app.video().poster, videoUrl.replace(/mp4$/, "jpg"));
+    assert.equal(app.video().muted, true);
+    assert.equal(app.video().playsInline, true);
+    assert.equal(app.media.paused, false);
+    assert.equal(app.timers.size, 0);
+    app.visible(false);
+    assert.equal(app.media.paused, true);
+    app.visible(true);
+    assert.equal(app.media.paused, false);
+    app.media.ended = true;
+    app.root().onMouseEnter();
+    app.video().onEnded();
+    app.render();
+    assert.equal(app.timers.size, 0);
+    app.root().onMouseLeave();
+    app.render();
+    app.advance();
+    assert.equal(app.current().src, "last.jpg");
+    assert.equal(app.video(), undefined);
+  } finally { app.dispose(); }
+});
+
+test("a single video loops, respects reduced motion, and falls back on playback error", () => {
+  const app = mount([videoUrl], true);
+  try {
+    app.visible(true);
+    assert.equal(app.media.plays, 0);
+    assert.equal(app.video().loop, true);
+    app.click("Play video");
+    assert.equal(app.media.paused, false);
+    app.video().onPlay();
+    app.render();
+    app.click("Pause video");
+    assert.equal(app.media.paused, true);
+    app.video().onError();
+    app.render();
+    assert.equal(app.current().src, "default.jpg");
+  } finally { app.dispose(); }
 });

@@ -8,3 +8,11 @@ export function heroImageSource(url: string): string {
     "$1e_trim:10/$2$3",
   );
 }
+
+export const HERO_VIDEO_MAX_BYTES = 5_000_000;
+
+export function heroVideoPoster(url: string): string | undefined {
+  if (/^https:\/\/res\.cloudinary\.com\/[^/?#]+\/video\/upload\/v\d+\/[^?#]+\.mp4$/.test(url)) {
+    return url.replace(/\.mp4$/, ".jpg");
+  }
+}

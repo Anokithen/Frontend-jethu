@@ -1,3 +1,4 @@
+.uploadControls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 12px; }
 .previews { display: flex; overflow-x: auto; gap: 18px; margin-block: 16px 24px; padding: 4px 4px 16px; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--accent) var(--card); }
 .previews:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .imageCard { min-width: 0; flex: 0 0 min(260px, 82vw); scroll-snap-align: start; }

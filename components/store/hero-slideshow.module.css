@@ -1,5 +1,6 @@
 .slideshow { position: absolute; inset: 0; background: #15130e; isolation: isolate; touch-action: pan-y pinch-zoom; overflow: hidden; }
 .slideshow .image { object-fit: cover; object-position: center 35%; }
+.slideshow .video { display: block; width: 100%; height: 100%; object-position: center; }
 .slideshow > span { position: absolute; bottom: 20px; right: 24px; color: white; font-size: 12px; letter-spacing: .14em; text-shadow: 0 2px 8px #000b; }
 .slide { position: absolute; inset: 0; opacity: 0; transition: opacity 250ms ease; pointer-events: none; }
 .slide.active { opacity: 1; }
@@ -8,5 +9,6 @@
 .arrow svg { width: 24px; height: 24px; }
 .arrow:hover { background: #000b; }
 .arrow:focus-visible { outline: 2px solid white; outline-offset: 4px; }
-@container (max-width: 700px) { .controls { padding: 12px; } .slideshow > span { font-size: 8px; } }
+.videoButton { position: absolute; z-index: 2; left: 22px; bottom: 20px; }
+@container (max-width: 700px) { .controls { padding: 12px; } .slideshow > span { font-size: 8px; } .videoButton { left: 12px; bottom: 12px; } }
 @media (prefers-reduced-motion: reduce) { .slide { transition: none; } }
